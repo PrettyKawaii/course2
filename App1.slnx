@@ -1,0 +1,8 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="App1/App1.vcxproj" />
+  <Project Path="DeepSeek/DeepSeek.vcxproj" />
+</Solution>
