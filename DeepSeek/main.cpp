@@ -52,6 +52,137 @@ enum class UserRole {
     SUBSCRIBER_USER
 };
 
+// ==================== ДОПОЛНИТЕЛЬНЫЕ КЛАССЫ ====================
+class AdditionalService {
+private:
+    int id;
+    string name;
+    double monthlyCost;
+    string description;
+    ServiceCategory category;
+    bool isActive;
+
+public:
+    AdditionalService(int id, string name, double cost, string desc,
+        ServiceCategory cat, bool active = true)
+        : id(id), name(name), monthlyCost(cost), description(desc),
+        category(cat), isActive(active) {
+    }
+
+    // Геттеры
+    int getId() const { return id; }
+    string getName() const { return name; }
+    double getMonthlyCost() const { return monthlyCost; }
+    string getDescription() const { return description; }
+    ServiceCategory getCategory() const { return category; }
+    bool getIsActive() const { return isActive; }
+
+    // Сеттеры
+    void setActive(bool active) { isActive = active; }
+
+    // Метод для отображения
+    void display() const {
+        cout << "\nУслуга: " << name << " (ID: " << id << ")\n";
+        cout << "Описание: " << description << "\n";
+        cout << "Ежемесячная стоимость: " << monthlyCost << " руб.\n";
+        cout << "Категория: ";
+        switch (category) {
+        case ServiceCategory::VOICE_CALL: cout << "Голосовая связь"; break;
+        case ServiceCategory::SMS_MMS: cout << "SMS/MMS"; break;
+        case ServiceCategory::MOBILE_DATA: cout << "Мобильный интернет"; break;
+        case ServiceCategory::VALUE_ADDED: cout << "Дополнительная услуга"; break;
+        }
+        cout << "\nСтатус: " << (isActive ? "Активна" : "Неактивна") << endl;
+    }
+
+    // Сериализация
+    string toFileString() const {
+        ostringstream oss;
+        oss << id << "|" << name << "|" << monthlyCost << "|"
+            << description << "|" << static_cast<int>(category) << "|"
+            << (isActive ? 1 : 0);
+        return oss.str();
+    }
+
+    static AdditionalService fromFileString(const string& str) {
+        istringstream iss(str);
+        string token;
+        vector<string> tokens;
+
+        while (getline(iss, token, '|')) {
+            tokens.push_back(token);
+        }
+
+        if (tokens.size() < 6) {
+            return AdditionalService(0, "", 0, "", ServiceCategory::VALUE_ADDED, false);
+        }
+
+        return AdditionalService(
+            stoi(tokens[0]),
+            tokens[1],
+            stod(tokens[2]),
+            tokens[3],
+            static_cast<ServiceCategory>(stoi(tokens[4])),
+            stoi(tokens[5]) == 1
+        );
+    }
+};
+
+class ConnectedService {
+private:
+    int id;
+    int subscriberId;
+    int serviceId;
+    string activationDate;
+    bool isActive;
+
+public:
+    ConnectedService(int id, int subId, int servId, string date, bool active = true)
+        : id(id), subscriberId(subId), serviceId(servId),
+        activationDate(date), isActive(active) {
+    }
+
+    // Геттеры
+    int getId() const { return id; }
+    int getSubscriberId() const { return subscriberId; }
+    int getServiceId() const { return serviceId; }
+    string getActivationDate() const { return activationDate; }
+    bool getIsActive() const { return isActive; }
+
+    // Сеттеры
+    void deactivate() { isActive = false; }
+    void activate() { isActive = true; }
+
+    string toFileString() const {
+        ostringstream oss;
+        oss << id << "|" << subscriberId << "|" << serviceId << "|"
+            << activationDate << "|" << (isActive ? 1 : 0);
+        return oss.str();
+    }
+
+    static ConnectedService fromFileString(const string& str) {
+        istringstream iss(str);
+        string token;
+        vector<string> tokens;
+
+        while (getline(iss, token, '|')) {
+            tokens.push_back(token);
+        }
+
+        if (tokens.size() < 5) {
+            return ConnectedService(0, 0, 0, "", false);
+        }
+
+        return ConnectedService(
+            stoi(tokens[0]),
+            stoi(tokens[1]),
+            stoi(tokens[2]),
+            tokens[3],
+            stoi(tokens[4]) == 1
+        );
+    }
+};
+
 // ==================== БЕЗОПАСНАЯ ФУНКЦИЯ ДЛЯ ПОЛУЧЕНИЯ ЛОКАЛЬНОГО ВРЕМЕНИ ====================
 string getCurrentDateTime() {
     time_t now = time(0);
@@ -157,7 +288,8 @@ public:
         cout << "2. Просмотр тарифа\n";
         cout << "3. История платежей\n";
         cout << "4. Пополнить счет\n";
-        cout << "5. Выход\n";
+        cout << "5. Просмотр подключенных услуг\n"; // НОВЫЙ ПУНКТ
+        cout << "6. Выход\n";
     }
 
     int getSubscriberId() const { return subscriberId; }
@@ -323,12 +455,16 @@ public:
 class ServicePackage {
 private:
     int subscriberId;
+    int subscriberId;
     int remainingMinutes;
     int remainingSMS;
     double remainingData;
     string lastUpdate;
 
 public:
+
+    int getSubscriberId() const { return subscriberId; }
+
     ServicePackage(int subId, int minutes, int sms, double data)
         : subscriberId(subId), remainingMinutes(minutes),
         remainingSMS(sms), remainingData(data) {
@@ -370,12 +506,12 @@ public:
             tokens.push_back(token);
         }
 
-        if (tokens.size() < 4) {
+        if (tokens.size() < 5) {
             return ServicePackage(0, 0, 0, 0);
         }
 
-        ServicePackage sp(stoi(tokens[0]), stoi(tokens[1]),
-            stoi(tokens[2]), stod(tokens[3]));
+        ServicePackage sp(stoi(tokens[0]), stoi(tokens[1]), stoi(tokens[2]), stod(tokens[3]));
+        // lastUpdate устанавливается автоматически в конструкторе
         return sp;
     }
 };
@@ -569,11 +705,20 @@ private:
     map<int, Subscriber*> subscriberMap;
     map<string, Tariff*> tariffMap;
 
+    // ДОБАВЬТЕ эти поля:
+    vector<AdditionalService> additionalServices;
+    vector<ConnectedService> connectedServices;
+    map<int, AdditionalService*> additionalServiceMap;
+
     string tariffsFile = "tariffs.txt";
     string subscribersFile = "subscribers.txt";
     string paymentsFile = "payments.txt";
     string usersFile = "users.txt";
     string servicePackagesFile = "service_packages.txt";
+
+    // ДОБАВЬТЕ эти файлы:
+    string additionalServicesFile = "additional_services.txt";
+    string connectedServicesFile = "connected_services.txt";
 
     void loadServicePackages() {
         ifstream spfile(servicePackagesFile);
@@ -581,7 +726,7 @@ private:
             string line;
             while (getline(spfile, line)) {
                 ServicePackage sp = ServicePackage::fromFileString(line);
-                Subscriber* sub = findSubscriberById(sp.getRemainingMinutes()); // Здесь нужно исправить логику
+                Subscriber* sub = findSubscriberById(sp.getSubscriberId()); // ИСПРАВЛЕНО
                 if (sub) {
                     sub->setServicePackage(new ServicePackage(sp));
                 }
@@ -656,6 +801,216 @@ public:
 
         loadServicePackages();
 
+        // Загружаем дополнительные услуги
+        loadAdditionalServices();
+
+        // Загружаем подключенные услуги
+        loadConnectedServices();
+
+        // Инициализация карт для быстрого поиска
+        subscriberMap.clear();
+        tariffMap.clear();
+
+        for (auto& sub : subscribers) {
+            subscriberMap[sub.getId()] = &sub;
+        }
+
+        for (auto& tariff : tariffs) {
+            tariffMap[tariff.getName()] = &tariff;
+        }
+
+        // Инициализация карты дополнительных услуг
+        additionalServiceMap.clear();
+        for (auto& service : additionalServices) {
+            additionalServiceMap[service.getId()] = &service;
+        }
+    }
+
+    void saveData() {
+        // Сохранение тарифов
+        ofstream tfile(tariffsFile);
+        for (const auto& tariff : tariffs) {
+            tfile << tariff.toFileString() << endl;
+        }
+        tfile.close();
+
+        // Сохранение абонентов
+        ofstream sfile(subscribersFile);
+        for (const auto& sub : subscribers) {
+            sfile << sub.toFileString() << endl;
+        }
+        sfile.close();
+
+        // Сохранение платежей
+        ofstream pfile(paymentsFile);
+        for (const auto& payment : payments) {
+            pfile << payment.toFileString() << endl;
+        }
+        pfile.close();
+
+        // Сохранение пользователей
+        ofstream ufile(usersFile);
+        for (const auto user : users) {
+            ufile << user->toFileString() << endl;
+        }
+        ufile.close();
+
+        // Сохранение дополнительных услуг
+        saveAdditionalServices();
+
+        // Сохранение подключенных услуг
+        saveConnectedServices();
+    }
+
+    // МЕТОДЫ ДЛЯ ДОПОЛНИТЕЛЬНЫХ УСЛУГ (ДОБАВЬТЕ ЭТИ МЕТОДЫ В public):
+    void loadAdditionalServices() {
+        ifstream file(additionalServicesFile);
+        if (file.is_open()) {
+            string line;
+            while (getline(file, line)) {
+                if (!line.empty()) {
+                    additionalServices.push_back(AdditionalService::fromFileString(line));
+                }
+            }
+            file.close();
+        }
+    }
+
+    void loadConnectedServices() {
+        ifstream file(connectedServicesFile);
+        if (file.is_open()) {
+            string line;
+            while (getline(file, line)) {
+                if (!line.empty()) {
+                    connectedServices.push_back(ConnectedService::fromFileString(line));
+                }
+            }
+            file.close();
+        }
+    }
+
+    void saveAdditionalServices() {
+        ofstream file(additionalServicesFile);
+        for (const auto& service : additionalServices) {
+            file << service.toFileString() << endl;
+        }
+        file.close();
+    }
+
+    void saveConnectedServices() {
+        ofstream file(connectedServicesFile);
+        for (const auto& cs : connectedServices) {
+            file << cs.toFileString() << endl;
+        }
+        file.close();
+    }
+
+    // Методы для доступа к услугам
+    vector<AdditionalService>& getAdditionalServices() { return additionalServices; }
+    AdditionalService* findAdditionalServiceById(int id) {
+        auto it = additionalServiceMap.find(id);
+        return it != additionalServiceMap.end() ? it->second : nullptr;
+    }
+
+    vector<ConnectedService> getConnectedServicesBySubscriber(int subscriberId) {
+        vector<ConnectedService> result;
+        for (const auto& cs : connectedServices) {
+            if (cs.getSubscriberId() == subscriberId) {
+                result.push_back(cs);
+            }
+        }
+        return result;
+    }
+
+    void addAdditionalService(const AdditionalService& service) {
+        additionalServices.push_back(service);
+        AdditionalService* lastService = &additionalServices.back();
+        additionalServiceMap[lastService->getId()] = lastService;
+    }
+
+    void addConnectedService(const ConnectedService& cs) {
+        connectedServices.push_back(cs);
+        ConnectedService* lastCS = &connectedServices.back();
+        connectedServicesBySubscriber[lastCS->getSubscriberId()].push_back(lastCS);
+    }
+
+    bool updateConnectedServiceStatus(int connectedServiceId, bool isActive) {
+        for (auto& cs : connectedServices) {
+            if (cs.getId() == connectedServiceId) {
+                if (isActive) cs.activate();
+                else cs.deactivate();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    DataManager() {
+        loadData();
+    }
+
+    ~DataManager() {
+        saveData();
+        for (auto user : users) {
+            delete user;
+        }
+    }
+
+    void loadData() {
+        // Загрузка тарифов
+        ifstream tfile(tariffsFile);
+        if (tfile.is_open()) {
+            string line;
+            while (getline(tfile, line)) {
+                if (!line.empty()) {
+                    tariffs.push_back(Tariff::fromFileString(line));
+                }
+            }
+            tfile.close();
+        }
+
+        // Загрузка абонентов
+        ifstream sfile(subscribersFile);
+        if (sfile.is_open()) {
+            string line;
+            while (getline(sfile, line)) {
+                if (!line.empty()) {
+                    subscribers.push_back(Subscriber::fromFileString(line));
+                }
+            }
+            sfile.close();
+        }
+
+        // Загрузка платежей
+        ifstream pfile(paymentsFile);
+        if (pfile.is_open()) {
+            string line;
+            while (getline(pfile, line)) {
+                if (!line.empty()) {
+                    payments.push_back(Payment::fromFileString(line));
+                }
+            }
+            pfile.close();
+        }
+
+        // Загрузка пользователей
+        ifstream ufile(usersFile);
+        if (ufile.is_open()) {
+            string line;
+            while (getline(ufile, line)) {
+                if (!line.empty()) {
+                    User* user = User::fromFileString(line);
+                    if (user) {
+                        users.push_back(user);
+                    }
+                }
+            }
+            ufile.close();
+        }
+
+        loadServicePackages();
+        loadAdditionalServices();
+        loadConnectedServices();
         // Инициализация карт для быстрого поиска
         subscriberMap.clear();
         tariffMap.clear();
@@ -697,6 +1052,9 @@ public:
             ufile << user->toFileString() << endl;
         }
         ufile.close();
+
+        saveAdditionalServices();
+        saveConnectedServices();
     }
 
     vector<Tariff>& getTariffs() { return tariffs; }
@@ -779,6 +1137,33 @@ public:
         }
         return result;
     }
+
+    vector<AdditionalService>& getAdditionalServices() { return additionalServices; }
+
+    AdditionalService* findAdditionalServiceById(int id) {
+        auto it = additionalServiceMap.find(id);
+        return it != additionalServiceMap.end() ? it->second : nullptr;
+    }
+
+    vector<ConnectedService> getConnectedServicesBySubscriber(int subscriberId) {
+        vector<ConnectedService> result;
+        for (const auto& cs : connectedServices) {
+            if (cs.getSubscriberId() == subscriberId) {
+                result.push_back(cs);
+            }
+        }
+        return result;
+    }
+
+    void addAdditionalService(const AdditionalService& service) {
+        additionalServices.push_back(service);
+        AdditionalService* lastService = &additionalServices.back();
+        additionalServiceMap[lastService->getId()] = lastService;
+    }
+
+    void addConnectedService(const ConnectedService& cs) {
+        connectedServices.push_back(cs);
+    }
 };
 
 class BillingManager {
@@ -846,6 +1231,12 @@ private:
     BillingManager billingManager;
     User* currentUser;
 
+    void displayAllAdditionalServices();
+    void addNewAdditionalService();
+    void changeAdditionalServiceStatus();
+    void connectServiceToSubscriber();
+    void viewSubscriberConnectedServices();
+
 public:
     ConsoleUI() : billingManager(&dataManager), currentUser(nullptr) {
         // Инициализация тестовых данных при первом запуске
@@ -868,6 +1259,21 @@ public:
         dataManager.addTariff(tariff1);
         dataManager.addTariff(tariff2);
         dataManager.addTariff(tariff3);
+
+
+        AdditionalService service1(1, "Антиопределитель номера", 2.5,
+            "Скрытие вашего номера при звонках",
+            ServiceCategory::VALUE_ADDED, true);
+        AdditionalService service2(2, "Заказные услуги", 5.0,
+            "Возможность заказывать услуги через оператора",
+            ServiceCategory::VALUE_ADDED, true);
+        AdditionalService service3(3, "Интернет на день", 1.5,
+            "Пакет интернета на 24 часа",
+            ServiceCategory::MOBILE_DATA, true);
+
+        dataManager.addAdditionalService(service1);
+        dataManager.addAdditionalService(service2);
+        dataManager.addAdditionalService(service3);
     }
 
     void run() {
@@ -1062,11 +1468,252 @@ public:
                 billingManager.processPayment(subscriber->getId(), amount, PaymentType::BANK_CARD);
             }
             break;
-            case 5:
-                currentUser = nullptr;
-                return;
+            case 5: {
+                // Просмотр подключенных услуг
+                vector<ConnectedService> connected = dataManager.getConnectedServicesBySubscriber(subscriber->getId());
+                if (connected.empty()) {
+                    cout << "У вас нет подключенных дополнительных услуг.\n";
+                }
+                else {
+                    cout << "\n=== ПОДКЛЮЧЕННЫЕ УСЛУГИ ===\n";
+                    for (const auto& cs : connected) {
+                        AdditionalService* service = dataManager.findAdditionalServiceById(cs.getServiceId());
+                        if (service) {
+                            cout << "Услуга: " << service->getName()
+                                << ", Дата подключения: " << cs.getActivationDate()
+                                << ", Статус: " << (cs.getIsActive() ? "Активна" : "Неактивна") << endl;
+                        }
+                    }
+                }
+                break;
+            }
             default:
                 cout << "Неверный выбор!\n";
+            }
+        }
+    }
+
+    void ConsoleUI::displayAllAdditionalServices() {
+        cout << "\n=== СПИСОК ДОПОЛНИТЕЛЬНЫХ УСЛУГ ===\n";
+        vector<AdditionalService>& services = dataManager.getAdditionalServices();
+        if (services.empty()) {
+            cout << "Услуги не найдены.\n";
+            return;
+        }
+
+        for (const auto& service : services) {
+            service.display();
+        }
+    }
+
+    void ConsoleUI::addNewAdditionalService() {
+        cout << "\n=== ДОБАВЛЕНИЕ НОВОЙ УСЛУГИ ===\n";
+
+        int id = dataManager.getAdditionalServices().size() + 1;
+        string name, description;
+        double monthlyCost;
+        int categoryChoice;
+
+        cout << "Название услуги: ";
+        cin.ignore();
+        getline(cin, name);
+
+        cout << "Описание: ";
+        getline(cin, description);
+
+        cout << "Ежемесячная стоимость (руб.): ";
+        if (!(cin >> monthlyCost) || monthlyCost < 0) {
+            cout << "Ошибка: неверная стоимость!\n";
+            clearInputBuffer();
+            return;
+        }
+
+        cout << "Выберите категорию услуги:\n";
+        cout << "1. Голосовая связь\n";
+        cout << "2. SMS/MMS\n";
+        cout << "3. Мобильный интернет\n";
+        cout << "4. Дополнительная услуга\n";
+        cout << "Выбор: ";
+        if (!(cin >> categoryChoice) || categoryChoice < 1 || categoryChoice > 4) {
+            cout << "Ошибка: неверный выбор категории!\n";
+            clearInputBuffer();
+            return;
+        }
+
+        ServiceCategory category;
+        switch (categoryChoice) {
+        case 1: category = ServiceCategory::VOICE_CALL; break;
+        case 2: category = ServiceCategory::SMS_MMS; break;
+        case 3: category = ServiceCategory::MOBILE_DATA; break;
+        case 4: category = ServiceCategory::VALUE_ADDED; break;
+        default: category = ServiceCategory::VALUE_ADDED;
+        }
+
+        AdditionalService newService(id, name, monthlyCost, description, category, true);
+        dataManager.addAdditionalService(newService);
+
+        cout << "Услуга успешно добавлена!\n";
+    }
+
+    void ConsoleUI::changeAdditionalServiceStatus() {
+        cout << "\n=== ИЗМЕНЕНИЕ СТАТУСА УСЛУГИ ===\n";
+        displayAllAdditionalServices();
+
+        vector<AdditionalService>& services = dataManager.getAdditionalServices();
+        if (services.empty()) {
+            return;
+        }
+
+        int serviceId;
+        cout << "Введите ID услуги: ";
+        if (!(cin >> serviceId)) {
+            clearInputBuffer();
+            cout << "Ошибка: неверный ID!\n";
+            return;
+        }
+
+        AdditionalService* service = dataManager.findAdditionalServiceById(serviceId);
+        if (!service) {
+            cout << "Ошибка: услуга не найдена!\n";
+            return;
+        }
+
+        cout << "Текущий статус: " << (service->getIsActive() ? "Активна" : "Неактивна") << endl;
+        cout << "Изменить статус на (1-Активна, 0-Неактивна): ";
+        int status;
+        if (!(cin >> status) || (status != 0 && status != 1)) {
+            cout << "Ошибка: неверный статус!\n";
+            clearInputBuffer();
+            return;
+        }
+
+        service->setActive(status == 1);
+        cout << "Статус услуги успешно изменен!\n";
+    }
+
+    void ConsoleUI::connectServiceToSubscriber() {
+        cout << "\n=== ПОДКЛЮЧЕНИЕ УСЛУГИ АБОНЕНТУ ===\n";
+
+        // Показать всех абонентов
+        vector<Subscriber>& subscribers = dataManager.getSubscribers();
+        if (subscribers.empty()) {
+            cout << "Нет зарегистрированных абонентов.\n";
+            return;
+        }
+
+        cout << "Список абонентов:\n";
+        for (const auto& sub : subscribers) {
+            cout << "ID: " << sub.getId() << ", " << sub.getFullName()
+                << ", Телефон: " << sub.getPhone() << endl;
+        }
+
+        int subscriberId;
+        cout << "Введите ID абонента: ";
+        if (!(cin >> subscriberId)) {
+            clearInputBuffer();
+            cout << "Ошибка: неверный ID!\n";
+            return;
+        }
+
+        Subscriber* subscriber = dataManager.findSubscriberById(subscriberId);
+        if (!subscriber) {
+            cout << "Ошибка: абонент не найден!\n";
+            return;
+        }
+
+        // Показать доступные услуги
+        vector<AdditionalService>& services = dataManager.getAdditionalServices();
+        if (services.empty()) {
+            cout << "Нет доступных дополнительных услуг.\n";
+            return;
+        }
+
+        cout << "Список доступных услуг:\n";
+        for (const auto& service : services) {
+            if (service.getIsActive()) {
+                cout << "ID: " << service.getId() << ", " << service.getName()
+                    << ", Стоимость: " << service.getMonthlyCost() << " руб./мес." << endl;
+            }
+        }
+
+        int serviceId;
+        cout << "Введите ID услуги для подключения: ";
+        if (!(cin >> serviceId)) {
+            clearInputBuffer();
+            cout << "Ошибка: неверный ID!\n";
+            return;
+        }
+
+        AdditionalService* service = dataManager.findAdditionalServiceById(serviceId);
+        if (!service || !service->getIsActive()) {
+            cout << "Ошибка: услуга не найдена или неактивна!\n";
+            return;
+        }
+
+        // Проверим, не подключена ли уже эта услуга у абонента
+        vector<ConnectedService> connected = dataManager.getConnectedServicesBySubscriber(subscriberId);
+        for (const auto& cs : connected) {
+            if (cs.getServiceId() == serviceId && cs.getIsActive()) {
+                cout << "Ошибка: эта услуга уже подключена у абонента!\n";
+                return;
+            }
+        }
+
+        // Создаем подключенную услугу
+        int newId = 1;
+        if (!connected.empty()) {
+            newId = connected.back().getId() + 1;
+        }
+
+        ConnectedService newCS(newId, subscriberId, serviceId, getCurrentDateTime(), true);
+        dataManager.addConnectedService(newCS);
+
+        cout << "Услуга успешно подключена абоненту!\n";
+    }
+
+    void ConsoleUI::viewSubscriberConnectedServices() {
+        cout << "\n=== ПРОСМОТР ПОДКЛЮЧЕННЫХ УСЛУГ АБОНЕНТА ===\n";
+
+        // Показать всех абонентов
+        vector<Subscriber>& subscribers = dataManager.getSubscribers();
+        if (subscribers.empty()) {
+            cout << "Нет зарегистрированных абонентов.\n";
+            return;
+        }
+
+        cout << "Список абонентов:\n";
+        for (const auto& sub : subscribers) {
+            cout << "ID: " << sub.getId() << ", " << sub.getFullName()
+                << ", Телефон: " << sub.getPhone() << endl;
+        }
+
+        int subscriberId;
+        cout << "Введите ID абонента: ";
+        if (!(cin >> subscriberId)) {
+            clearInputBuffer();
+            cout << "Ошибка: неверный ID!\n";
+            return;
+        }
+
+        Subscriber* subscriber = dataManager.findSubscriberById(subscriberId);
+        if (!subscriber) {
+            cout << "Ошибка: абонент не найден!\n";
+            return;
+        }
+
+        vector<ConnectedService> connected = dataManager.getConnectedServicesBySubscriber(subscriberId);
+        if (connected.empty()) {
+            cout << "У абонента нет подключенных дополнительных услуг.\n";
+            return;
+        }
+
+        cout << "Подключенные услуги абонента " << subscriber->getFullName() << ":\n";
+        for (const auto& cs : connected) {
+            AdditionalService* service = dataManager.findAdditionalServiceById(cs.getServiceId());
+            if (service) {
+                cout << "Услуга: " << service->getName()
+                    << ", Дата подключения: " << cs.getActivationDate()
+                    << ", Статус: " << (cs.getIsActive() ? "Активна" : "Неактивна") << endl;
             }
         }
     }
@@ -1538,8 +2185,32 @@ public:
     }
 
     void manageServices() {
-        cout << "\n=== УПРАВЛЕНИЕ ДОПОЛНИТЕЛЬНЫМИ УСЛУГАМИ ===\n";
-        cout << "Функционал в разработке...\n";
+        while (true) {
+            cout << "\n=== УПРАВЛЕНИЕ ДОПОЛНИТЕЛЬНЫМИ УСЛУГАМИ ===\n";
+            cout << "1. Просмотр всех услуг\n";
+            cout << "2. Добавить услугу\n";
+            cout << "3. Изменить статус услуги (активна/неактивна)\n";
+            cout << "4. Подключить услугу абоненту\n";
+            cout << "5. Просмотреть подключенные услуги абонента\n";
+            cout << "6. Назад\n";
+            cout << "Выбор: ";
+
+            int choice;
+            if (!(cin >> choice)) {
+                clearInputBuffer();
+                continue;
+            }
+
+            switch (choice) {
+            case 1: displayAllAdditionalServices(); break;
+            case 2: addNewAdditionalService(); break;
+            case 3: changeAdditionalServiceStatus(); break;
+            case 4: connectServiceToSubscriber(); break;
+            case 5: viewSubscriberConnectedServices(); break;
+            case 6: return;
+            default: cout << "Неверный выбор!\n";
+            }
+        }
     }
 
     void registerNewSubscriber() {
@@ -1799,6 +2470,231 @@ public:
         for (auto it = subscriberPayments.rbegin(); it != subscriberPayments.rend() && count < 5; ++it, ++count) {
             it->display();
             cout << "------------------------\n";
+        }
+    }
+
+    void displayAllAdditionalServices() {
+        cout << "\n=== СПИСОК ДОПОЛНИТЕЛЬНЫХ УСЛУГ ===\n";
+        vector<AdditionalService>& services = dataManager.getAdditionalServices();
+        if (services.empty()) {
+            cout << "Услуги не найдены.\n";
+            return;
+        }
+
+        for (const auto& service : services) {
+            service.display();
+        }
+    }
+
+    void addNewAdditionalService() {
+        cout << "\n=== ДОБАВЛЕНИЕ НОВОЙ УСЛУГИ ===\n";
+
+        int id = dataManager.getAdditionalServices().size() + 1;
+        string name, description;
+        double monthlyCost;
+        int categoryChoice;
+
+        cout << "Название услуги: ";
+        cin.ignore();
+        getline(cin, name);
+
+        cout << "Описание: ";
+        getline(cin, description);
+
+        cout << "Ежемесячная стоимость (руб.): ";
+        if (!(cin >> monthlyCost) || monthlyCost < 0) {
+            cout << "Ошибка: неверная стоимость!\n";
+            clearInputBuffer();
+            return;
+        }
+
+        cout << "Выберите категорию услуги:\n";
+        cout << "1. Голосовая связь\n";
+        cout << "2. SMS/MMS\n";
+        cout << "3. Мобильный интернет\n";
+        cout << "4. Дополнительная услуга\n";
+        cout << "Выбор: ";
+        if (!(cin >> categoryChoice) || categoryChoice < 1 || categoryChoice > 4) {
+            cout << "Ошибка: неверный выбор категории!\n";
+            clearInputBuffer();
+            return;
+        }
+
+        ServiceCategory category;
+        switch (categoryChoice) {
+        case 1: category = ServiceCategory::VOICE_CALL; break;
+        case 2: category = ServiceCategory::SMS_MMS; break;
+        case 3: category = ServiceCategory::MOBILE_DATA; break;
+        case 4: category = ServiceCategory::VALUE_ADDED; break;
+        default: category = ServiceCategory::VALUE_ADDED;
+        }
+
+        AdditionalService newService(id, name, monthlyCost, description, category, true);
+        dataManager.addAdditionalService(newService);
+
+        cout << "Услуга успешно добавлена!\n";
+    }
+
+    void ConsoleUI::changeAdditionalServiceStatus() {
+        cout << "\n=== ИЗМЕНЕНИЕ СТАТУСА УСЛУГИ ===\n";
+        displayAllAdditionalServices();
+
+        vector<AdditionalService>& services = dataManager.getAdditionalServices();
+        if (services.empty()) {
+            return;
+        }
+
+        int serviceId;
+        cout << "Введите ID услуги: ";
+        if (!(cin >> serviceId)) {
+            clearInputBuffer();
+            cout << "Ошибка: неверный ID!\n";
+            return;
+        }
+
+        AdditionalService* service = dataManager.findAdditionalServiceById(serviceId);
+        if (!service) {
+            cout << "Ошибка: услуга не найдена!\n";
+            return;
+        }
+
+        cout << "Текущий статус: " << (service->getIsActive() ? "Активна" : "Неактивна") << endl;
+        cout << "Изменить статус на (1-Активна, 0-Неактивна): ";
+        int status;
+        if (!(cin >> status) || (status != 0 && status != 1)) {
+            cout << "Ошибка: неверный статус!\n";
+            clearInputBuffer();
+            return;
+        }
+
+        service->setActive(status == 1);
+        cout << "Статус услуги успешно изменен!\n";
+    }
+
+    void ConsoleUI::connectServiceToSubscriber() {
+        cout << "\n=== ПОДКЛЮЧЕНИЕ УСЛУГИ АБОНЕНТУ ===\n";
+
+        // Показать всех абонентов
+        vector<Subscriber>& subscribers = dataManager.getSubscribers();
+        if (subscribers.empty()) {
+            cout << "Нет зарегистрированных абонентов.\n";
+            return;
+        }
+
+        cout << "Список абонентов:\n";
+        for (const auto& sub : subscribers) {
+            cout << "ID: " << sub.getId() << ", " << sub.getFullName()
+                << ", Телефон: " << sub.getPhone() << endl;
+        }
+
+        int subscriberId;
+        cout << "Введите ID абонента: ";
+        if (!(cin >> subscriberId)) {
+            clearInputBuffer();
+            cout << "Ошибка: неверный ID!\n";
+            return;
+        }
+
+        Subscriber* subscriber = dataManager.findSubscriberById(subscriberId);
+        if (!subscriber) {
+            cout << "Ошибка: абонент не найден!\n";
+            return;
+        }
+
+        // Показать доступные услуги
+        vector<AdditionalService>& services = dataManager.getAdditionalServices();
+        if (services.empty()) {
+            cout << "Нет доступных дополнительных услуг.\n";
+            return;
+        }
+
+        cout << "Список доступных услуг:\n";
+        for (const auto& service : services) {
+            if (service.getIsActive()) {
+                cout << "ID: " << service.getId() << ", " << service.getName()
+                    << ", Стоимость: " << service.getMonthlyCost() << " руб./мес." << endl;
+            }
+        }
+
+        int serviceId;
+        cout << "Введите ID услуги для подключения: ";
+        if (!(cin >> serviceId)) {
+            clearInputBuffer();
+            cout << "Ошибка: неверный ID!\n";
+            return;
+        }
+
+        AdditionalService* service = dataManager.findAdditionalServiceById(serviceId);
+        if (!service || !service->getIsActive()) {
+            cout << "Ошибка: услуга не найдена или неактивна!\n";
+            return;
+        }
+
+        // Проверим, не подключена ли уже эта услуга у абонента
+        vector<ConnectedService> connected = dataManager.getConnectedServicesBySubscriber(subscriberId);
+        for (const auto& cs : connected) {
+            if (cs.getServiceId() == serviceId && cs.getIsActive()) {
+                cout << "Ошибка: эта услуга уже подключена у абонента!\n";
+                return;
+            }
+        }
+
+        // Создаем подключенную услугу
+        int newId = 1;
+        for (const auto& cs : connected) {
+            if (cs.getId() >= newId) newId = cs.getId() + 1;
+        }
+
+        ConnectedService newCS(newId, subscriberId, serviceId, getCurrentDateTime(), true);
+        dataManager.addConnectedService(newCS);
+
+        cout << "Услуга успешно подключена абоненту!\n";
+    }
+
+    void ConsoleUI::viewSubscriberConnectedServices() {
+        cout << "\n=== ПРОСМОТР ПОДКЛЮЧЕННЫХ УСЛУГ АБОНЕНТА ===\n";
+
+        // Показать всех абонентов
+        vector<Subscriber>& subscribers = dataManager.getSubscribers();
+        if (subscribers.empty()) {
+            cout << "Нет зарегистрированных абонентов.\n";
+            return;
+        }
+
+        cout << "Список абонентов:\n";
+        for (const auto& sub : subscribers) {
+            cout << "ID: " << sub.getId() << ", " << sub.getFullName()
+                << ", Телефон: " << sub.getPhone() << endl;
+        }
+
+        int subscriberId;
+        cout << "Введите ID абонента: ";
+        if (!(cin >> subscriberId)) {
+            clearInputBuffer();
+            cout << "Ошибка: неверный ID!\n";
+            return;
+        }
+
+        Subscriber* subscriber = dataManager.findSubscriberById(subscriberId);
+        if (!subscriber) {
+            cout << "Ошибка: абонент не найден!\n";
+            return;
+        }
+
+        vector<ConnectedService> connected = dataManager.getConnectedServicesBySubscriber(subscriberId);
+        if (connected.empty()) {
+            cout << "У абонента нет подключенных дополнительных услуг.\n";
+            return;
+        }
+
+        cout << "Подключенные услуги абонента " << subscriber->getFullName() << ":\n";
+        for (const auto& cs : connected) {
+            AdditionalService* service = dataManager.findAdditionalServiceById(cs.getServiceId());
+            if (service) {
+                cout << "Услуга: " << service->getName()
+                    << ", Дата подключения: " << cs.getActivationDate()
+                    << ", Статус: " << (cs.getIsActive() ? "Активна" : "Неактивна") << endl;
+            }
         }
     }
 };
