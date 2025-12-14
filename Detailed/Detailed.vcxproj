@@ -105,7 +105,6 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(ProjectDir)../headers; $(ProjectDir)../sources</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
@@ -128,12 +127,18 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="sources\Detailed.cpp" />
+    <ClCompile Include="sources\DataClasses.cpp" />
+    <ClCompile Include="sources\DataManager.cpp" />
+    <ClCompile Include="sources\main.cpp" />
+    <ClCompile Include="sources\InputValidator.cpp" />
     <ClCompile Include="sources\User.cpp" />
     <ClCompile Include="sources\Utils.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="headers\DataClasses.h" />
+    <ClInclude Include="headers\DataManager.h" />
     <ClInclude Include="headers\Enums.h" />
+    <ClInclude Include="headers\InputValidator.h" />
     <ClInclude Include="headers\User.h" />
     <ClInclude Include="headers\Utils.h" />
   </ItemGroup>
