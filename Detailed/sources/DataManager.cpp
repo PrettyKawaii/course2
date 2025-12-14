@@ -11,18 +11,18 @@
 using namespace std;
 namespace fs = filesystem;
 
-// РРЅРёС†РёР°Р»РёР·Р°С†РёСЏ СЃС‚Р°С‚РёС‡РµСЃРєРѕРіРѕ С‡Р»РµРЅР°
+// Инициализация статического члена
 DataManager* DataManager::instance = nullptr;
 
-// ==================== РљРћРќРЎРўР РЈРљРўРћР  Р РЎРРќР“Р›РўРћРќ ====================
+// ==================== КОНСТРУКТОР И СИНГЛТОН ====================
 
 DataManager::DataManager() {
-    // РРЅРёС†РёР°Р»РёР·Р°С†РёСЏ РїСѓС‚РµР№ Рє С„Р°Р№Р»Р°Рј
+    // Инициализация путей к файлам
     fs::path dataDir = "data";
-    usersFilePath = dataDir / "users.txt";
-    tariffsFilePath = dataDir / "tariffs.txt";
-    subscribersFilePath = dataDir / "subscribers.txt";
-    paymentsFilePath = dataDir / "payments.txt";
+    usersFilePath = (dataDir / "users.txt").string();
+    tariffsFilePath = (dataDir / "tariffs.txt").string();
+    subscribersFilePath = (dataDir / "subscribers.txt").string();
+    paymentsFilePath = (dataDir / "payments.txt").string();
 }
 
 DataManager::~DataManager() {
@@ -36,79 +36,80 @@ DataManager& DataManager::getInstance() {
     return *instance;
 }
 
-// ==================== РРќРР¦РРђР›РР—РђР¦РРЇ Р РЎРћРҐР РђРќР•РќРР• ====================
+// ==================== ИНИЦИАЛИЗАЦИЯ И СОХРАНЕНИЕ ====================
 
 bool DataManager::initialize() {
-    // РЎРѕР·РґР°РµРј РґРёСЂРµРєС‚РѕСЂРёРё, РµСЃР»Рё РёС… РЅРµС‚
+    // Создаем директории, если их нет
     fs::create_directories("data");
-    
-    // Р—Р°РіСЂСѓР¶Р°РµРј РІСЃРµ РґР°РЅРЅС‹Рµ
+
+    // Загружаем все данные
     bool success = true;
-    
+
     if (!loadUsers()) {
-        cout << "РџСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ: РЅРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№" << endl;
+        cout << "Предупреждение: не удалось загрузить пользователей" << endl;
         success = false;
     }
-    
+
     if (!loadTariffs()) {
-        cout << "РџСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ: РЅРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ С‚Р°СЂРёС„С‹" << endl;
+        cout << "Предупреждение: не удалось загрузить тарифы" << endl;
         success = false;
     }
-    
+
     if (!loadSubscribers()) {
-        cout << "РџСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ: РЅРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ Р°Р±РѕРЅРµРЅС‚РѕРІ" << endl;
+        cout << "Предупреждение: не удалось загрузить абонентов" << endl;
         success = false;
     }
-    
+
     if (!loadPayments()) {
-        cout << "РџСЂРµРґСѓРїСЂРµР¶РґРµРЅРёРµ: РЅРµ СѓРґР°Р»РѕСЃСЊ Р·Р°РіСЂСѓР·РёС‚СЊ РїР»Р°С‚РµР¶Рё" << endl;
+        cout << "Предупреждение: не удалось загрузить платежи" << endl;
         success = false;
     }
-    
-    // РћР±РЅРѕРІР»СЏРµРј СЃС‡РµС‚С‡РёРєРё ID
+
+    // Обновляем счетчики ID
     updateNextIds();
-    
-    // РћР±РЅРѕРІР»СЏРµРј РєСЌС€Рё
+
+    // Обновляем кэши
     updateCaches();
-    
+
     return success;
 }
 
 bool DataManager::saveAll() {
     bool success = true;
-    
+
     if (!saveUsers()) success = false;
     if (!saveTariffs()) success = false;
     if (!saveSubscribers()) success = false;
     if (!savePayments()) success = false;
-    
+
     return success;
 }
 
-// ==================== Р—РђР“Р РЈР—РљРђ Р”РђРќРќР«РҐ ====================
+// ==================== ЗАГРУЗКА ДАННЫХ ====================
 
 bool DataManager::loadUsers() {
     ifstream file(usersFilePath);
     if (!file.is_open()) {
-        return false; // Р¤Р°Р№Р» РјРѕР¶РµС‚ РЅРµ СЃСѓС‰РµСЃС‚РІРѕРІР°С‚СЊ
+        return false; // Файл может не существовать
     }
-    
+
     users.clear();
     string line;
-    
+
     while (getline(file, line)) {
         if (line.empty()) continue;
-        
+
         try {
             User* user = User::fromFileString(line);
             if (user) {
                 users.emplace_back(user);
             }
-        } catch (const exception& e) {
-            cerr << "РћС€РёР±РєР° Р·Р°РіСЂСѓР·РєРё РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ: " << e.what() << endl;
+        }
+        catch (const exception& e) {
+            cerr << "Ошибка загрузки пользователя: " << e.what() << endl;
         }
     }
-    
+
     file.close();
     return true;
 }
@@ -118,20 +119,21 @@ bool DataManager::loadTariffs() {
     if (!file.is_open()) {
         return false;
     }
-    
+
     tariffs.clear();
     string line;
-    
+
     while (getline(file, line)) {
         if (line.empty()) continue;
-        
+
         try {
             tariffs.push_back(Tariff::fromFileString(line));
-        } catch (const exception& e) {
-            cerr << "РћС€РёР±РєР° Р·Р°РіСЂСѓР·РєРё С‚Р°СЂРёС„Р°: " << e.what() << endl;
+        }
+        catch (const exception& e) {
+            cerr << "Ошибка загрузки тарифа: " << e.what() << endl;
         }
     }
-    
+
     file.close();
     return true;
 }
@@ -141,20 +143,21 @@ bool DataManager::loadSubscribers() {
     if (!file.is_open()) {
         return false;
     }
-    
+
     subscribers.clear();
     string line;
-    
+
     while (getline(file, line)) {
         if (line.empty()) continue;
-        
+
         try {
             subscribers.push_back(Subscriber::fromFileString(line));
-        } catch (const exception& e) {
-            cerr << "РћС€РёР±РєР° Р·Р°РіСЂСѓР·РєРё Р°Р±РѕРЅРµРЅС‚Р°: " << e.what() << endl;
+        }
+        catch (const exception& e) {
+            cerr << "Ошибка загрузки абонента: " << e.what() << endl;
         }
     }
-    
+
     file.close();
     return true;
 }
@@ -164,37 +167,38 @@ bool DataManager::loadPayments() {
     if (!file.is_open()) {
         return false;
     }
-    
+
     payments.clear();
     string line;
-    
+
     while (getline(file, line)) {
         if (line.empty()) continue;
-        
+
         try {
             payments.push_back(Payment::fromFileString(line));
-        } catch (const exception& e) {
-            cerr << "РћС€РёР±РєР° Р·Р°РіСЂСѓР·РєРё РїР»Р°С‚РµР¶Р°: " << e.what() << endl;
+        }
+        catch (const exception& e) {
+            cerr << "Ошибка загрузки платежа: " << e.what() << endl;
         }
     }
-    
+
     file.close();
     return true;
 }
 
-// ==================== РЎРћРҐР РђРќР•РќРР• Р”РђРќРќР«РҐ ====================
+// ==================== СОХРАНЕНИЕ ДАННЫХ ====================
 
 bool DataManager::saveUsers() {
     ofstream file(usersFilePath);
     if (!file.is_open()) {
-        cerr << "РћС€РёР±РєР° РѕС‚РєСЂС‹С‚РёСЏ С„Р°Р№Р»Р° РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№ РґР»СЏ Р·Р°РїРёСЃРё" << endl;
+        cerr << "Ошибка открытия файла пользователей для записи" << endl;
         return false;
     }
-    
+
     for (const auto& user : users) {
         file << user->toFileString() << endl;
     }
-    
+
     file.close();
     return true;
 }
@@ -202,14 +206,14 @@ bool DataManager::saveUsers() {
 bool DataManager::saveTariffs() {
     ofstream file(tariffsFilePath);
     if (!file.is_open()) {
-        cerr << "РћС€РёР±РєР° РѕС‚РєСЂС‹С‚РёСЏ С„Р°Р№Р»Р° С‚Р°СЂРёС„РѕРІ РґР»СЏ Р·Р°РїРёСЃРё" << endl;
+        cerr << "Ошибка открытия файла тарифов для записи" << endl;
         return false;
     }
-    
+
     for (const auto& tariff : tariffs) {
         file << tariff.toFileString() << endl;
     }
-    
+
     file.close();
     return true;
 }
@@ -217,14 +221,14 @@ bool DataManager::saveTariffs() {
 bool DataManager::saveSubscribers() {
     ofstream file(subscribersFilePath);
     if (!file.is_open()) {
-        cerr << "РћС€РёР±РєР° РѕС‚РєСЂС‹С‚РёСЏ С„Р°Р№Р»Р° Р°Р±РѕРЅРµРЅС‚РѕРІ РґР»СЏ Р·Р°РїРёСЃРё" << endl;
+        cerr << "Ошибка открытия файла абонентов для записи" << endl;
         return false;
     }
-    
+
     for (const auto& subscriber : subscribers) {
         file << subscriber.toFileString() << endl;
     }
-    
+
     file.close();
     return true;
 }
@@ -232,44 +236,44 @@ bool DataManager::saveSubscribers() {
 bool DataManager::savePayments() {
     ofstream file(paymentsFilePath);
     if (!file.is_open()) {
-        cerr << "РћС€РёР±РєР° РѕС‚РєСЂС‹С‚РёСЏ С„Р°Р№Р»Р° РїР»Р°С‚РµР¶РµР№ РґР»СЏ Р·Р°РїРёСЃРё" << endl;
+        cerr << "Ошибка открытия файла платежей для записи" << endl;
         return false;
     }
-    
+
     for (const auto& payment : payments) {
         file << payment.toFileString() << endl;
     }
-    
+
     file.close();
     return true;
 }
 
-// ==================== РћР‘РќРћР’Р›Р•РќРР• ID Р РљР­РЁР•Р™ ====================
+// ==================== ОБНОВЛЕНИЕ ID И КЭШЕЙ ====================
 
 void DataManager::updateNextIds() {
     nextUserId = 1;
     nextTariffId = 1;
     nextSubscriberId = 1;
     nextPaymentId = 1;
-    
+
     for (const auto& user : users) {
         if (user->getId() >= nextUserId) {
             nextUserId = user->getId() + 1;
         }
     }
-    
+
     for (const auto& tariff : tariffs) {
         if (tariff.getId() >= nextTariffId) {
             nextTariffId = tariff.getId() + 1;
         }
     }
-    
+
     for (const auto& subscriber : subscribers) {
         if (subscriber.getId() >= nextSubscriberId) {
             nextSubscriberId = subscriber.getId() + 1;
         }
     }
-    
+
     for (const auto& payment : payments) {
         if (payment.getId() >= nextPaymentId) {
             nextPaymentId = payment.getId() + 1;
@@ -282,19 +286,19 @@ void DataManager::updateCaches() {
     subscriberIdCache.clear();
     userLoginCache.clear();
     subscriberPhoneCache.clear();
-    
+
     for (const auto& user : users) {
         userIdCache[user->getId()] = user.get();
         userLoginCache[user->getLogin()] = user.get();
     }
-    
+
     for (auto& subscriber : subscribers) {
         subscriberIdCache[subscriber.getId()] = &subscriber;
         subscriberPhoneCache[subscriber.getPhoneNumber()] = &subscriber;
     }
 }
 
-// ==================== Р“Р•РќР•Р РђР¦РРЇ ID ====================
+// ==================== ГЕНЕРАЦИЯ ID ====================
 
 int DataManager::generateUserId() {
     return nextUserId++;
@@ -312,7 +316,7 @@ int DataManager::generatePaymentId() {
     return nextPaymentId++;
 }
 
-// ==================== РџР РћР’Р•Р РљР РЈРќРРљРђР›Р¬РќРћРЎРўР ====================
+// ==================== ПРОВЕРКИ УНИКАЛЬНОСТИ ====================
 
 bool DataManager::isLoginUnique(const string& login) const {
     return userLoginCache.find(login) == userLoginCache.end();
@@ -331,49 +335,49 @@ bool DataManager::isPassportUnique(const string& passport) const {
     return true;
 }
 
-// ==================== РЈРџР РђР’Р›Р•РќРР• РџРћР›Р¬Р—РћР’РђРўР•Р›РЇРњР ====================
+// ==================== УПРАВЛЕНИЕ ПОЛЬЗОВАТЕЛЯМИ ====================
 
 User* DataManager::createUser(const UserData& data) {
     if (!validateUserData(data)) {
         return nullptr;
     }
-    
+
     if (!isLoginUnique(data.login)) {
         return nullptr;
     }
-    
+
     unique_ptr<User> user;
-    
+
     switch (data.role) {
-        case UserRole::ADMINISTRATOR:
-            user = make_unique<Administrator>(
-                generateUserId(), data.login, data.password);
-            break;
-            
-        case UserRole::OPERATOR:
-            user = make_unique<Operator>(
-                generateUserId(), data.login, data.password);
-            break;
-            
-        case UserRole::SUBSCRIBER_USER:
-            if (data.subscriberId <= 0) {
-                return nullptr;
-            }
-            user = make_unique<SubscriberUser>(
-                generateUserId(), data.login, data.password, data.subscriberId);
-            break;
-            
-        default:
+    case UserRole::ADMINISTRATOR:
+        user = make_unique<Administrator>(
+            generateUserId(), data.login, data.password);
+        break;
+
+    case UserRole::OPERATOR:
+        user = make_unique<Operator>(
+            generateUserId(), data.login, data.password);
+        break;
+
+    case UserRole::SUBSCRIBER_USER:
+        if (data.subscriberId <= 0) {
             return nullptr;
+        }
+        user = make_unique<SubscriberUser>(
+            generateUserId(), data.login, data.password, data.subscriberId);
+        break;
+
+    default:
+        return nullptr;
     }
-    
+
     User* userPtr = user.get();
     users.push_back(move(user));
-    
-    // РћР±РЅРѕРІР»СЏРµРј РєСЌС€
+
+    // Обновляем кэш
     userIdCache[userPtr->getId()] = userPtr;
     userLoginCache[userPtr->getLogin()] = userPtr;
-    
+
     return userPtr;
 }
 
@@ -391,21 +395,21 @@ bool DataManager::deleteUser(int id) {
     if (!canDeleteUser(id)) {
         return false;
     }
-    
+
     auto it = find_if(users.begin(), users.end(),
         [id](const unique_ptr<User>& user) {
             return user->getId() == id;
         });
-    
+
     if (it == users.end()) {
         return false;
     }
-    
-    // РЈРґР°Р»СЏРµРј РёР· РєСЌС€РµР№
+
+    // Удаляем из кэшей
     User* user = it->get();
     userIdCache.erase(user->getId());
     userLoginCache.erase(user->getLogin());
-    
+
     users.erase(it);
     return true;
 }
@@ -415,9 +419,9 @@ bool DataManager::updateUserPassword(int id, const string& newPasswordHash) {
     if (!user) {
         return false;
     }
-    
-    // Р’ С‚РµРєСѓС‰РµР№ СЂРµР°Р»РёР·Р°С†РёРё User РЅРµ РёРјРµРµС‚ РјРµС‚РѕРґР° РґР»СЏ РёР·РјРµРЅРµРЅРёСЏ РїР°СЂРѕР»СЏ
-    // РќСѓР¶РЅРѕ Р±С‹Р»Рѕ Р±С‹ РґРѕР±Р°РІРёС‚СЊ СЃРµС‚С‚РµСЂ РґР»СЏ passwordHash
+
+    // В текущей реализации User не имеет метода для изменения пароля
+    // Нужно было бы добавить сеттер для passwordHash
     return false;
 }
 
@@ -444,30 +448,30 @@ User* DataManager::authenticateUser(const string& login, const string& passwordH
     if (!user) {
         return nullptr;
     }
-    
-    // Р’ СЂРµР°Р»СЊРЅРѕРј РїСЂРѕРµРєС‚Рµ Р·РґРµСЃСЊ РґРѕР»Р¶РЅРѕ Р±С‹С‚СЊ Р±РµР·РѕРїР°СЃРЅРѕРµ СЃСЂР°РІРЅРµРЅРёРµ С…СЌС€РµР№
-    // Р’ С‚РµРєСѓС‰РµР№ СЂРµР°Р»РёР·Р°С†РёРё РїР°СЂРѕР»СЊ С…СЂР°РЅРёС‚СЃСЏ РІ РѕС‚РєСЂС‹С‚РѕРј РІРёРґРµ (С‚СЂРµР±СѓРµС‚СЃСЏ РёСЃРїСЂР°РІР»РµРЅРёРµ)
+
+    // В реальном проекте здесь должно быть безопасное сравнение хэшей
+    // В текущей реализации пароль хранится в открытом виде (требуется исправление)
     if (user->authenticate(passwordHash)) {
         return user;
     }
-    
+
     return nullptr;
 }
 
-// ==================== РЈРџР РђР’Р›Р•РќРР• РўРђР РР¤РђРњР ====================
+// ==================== УПРАВЛЕНИЕ ТАРИФАМИ ====================
 
 Tariff* DataManager::createTariff(const TariffData& data) {
     if (!validateTariffData(data)) {
         return nullptr;
     }
-    
-    // РџСЂРѕРІРµСЂСЏРµРј СѓРЅРёРєР°Р»СЊРЅРѕСЃС‚СЊ РёРјРµРЅРё С‚Р°СЂРёС„Р°
+
+    // Проверяем уникальность имени тарифа
     for (const auto& tariff : tariffs) {
         if (tariff.getName() == data.name) {
             return nullptr;
         }
     }
-    
+
     Tariff tariff(
         generateTariffId(),
         data.name,
@@ -480,7 +484,7 @@ Tariff* DataManager::createTariff(const TariffData& data) {
         data.overLimitDataCost,
         data.state
     );
-    
+
     tariffs.push_back(move(tariff));
     return &tariffs.back();
 }
@@ -490,7 +494,7 @@ Tariff* DataManager::getTariffById(int id) const {
         [id](const Tariff& tariff) {
             return tariff.getId() == id;
         });
-    
+
     return (it != tariffs.end()) ? const_cast<Tariff*>(&(*it)) : nullptr;
 }
 
@@ -499,7 +503,7 @@ Tariff* DataManager::getTariffByName(const string& name) const {
         [&name](const Tariff& tariff) {
             return tariff.getName() == name;
         });
-    
+
     return (it != tariffs.end()) ? const_cast<Tariff*>(&(*it)) : nullptr;
 }
 
@@ -508,20 +512,20 @@ bool DataManager::updateTariff(int id, const TariffData& data) {
     if (!tariff) {
         return false;
     }
-    
+
     if (!validateTariffData(data)) {
         return false;
     }
-    
-    // РџСЂРѕРІРµСЂСЏРµРј СѓРЅРёРєР°Р»СЊРЅРѕСЃС‚СЊ РёРјРµРЅРё (РµСЃР»Рё РёР·РјРµРЅРёР»РѕСЃСЊ)
+
+    // Проверяем уникальность имени (если изменилось)
     if (tariff->getName() != data.name) {
         Tariff* existing = getTariffByName(data.name);
         if (existing && existing->getId() != id) {
             return false;
         }
     }
-    
-    // РЎРѕР·РґР°РµРј РЅРѕРІС‹Р№ С‚Р°СЂРёС„ СЃ РѕР±РЅРѕРІР»РµРЅРЅС‹РјРё РґР°РЅРЅС‹РјРё
+
+    // Создаем новый тариф с обновленными данными
     Tariff updatedTariff(
         id,
         data.name,
@@ -534,8 +538,8 @@ bool DataManager::updateTariff(int id, const TariffData& data) {
         data.overLimitDataCost,
         data.state
     );
-    
-    // Р—Р°РјРµРЅСЏРµРј СЃС‚Р°СЂС‹Р№ С‚Р°СЂРёС„
+
+    // Заменяем старый тариф
     *tariff = updatedTariff;
     return true;
 }
@@ -544,16 +548,16 @@ bool DataManager::deleteTariff(int id) {
     if (!canDeleteTariff(id)) {
         return false;
     }
-    
+
     auto it = find_if(tariffs.begin(), tariffs.end(),
         [id](const Tariff& tariff) {
             return tariff.getId() == id;
         });
-    
+
     if (it == tariffs.end()) {
         return false;
     }
-    
+
     tariffs.erase(it);
     return true;
 }
@@ -591,7 +595,7 @@ bool DataManager::activateTariff(int id) {
     if (!tariff) {
         return false;
     }
-    
+
     tariff->setState(TariffState::AVAILABLE);
     return true;
 }
@@ -601,43 +605,43 @@ bool DataManager::deactivateTariff(int id) {
     if (!tariff) {
         return false;
     }
-    
+
     tariff->setState(TariffState::DISCONTINUED);
     return true;
 }
 
-// ==================== РЈРџР РђР’Р›Р•РќРР• РђР‘РћРќР•РќРўРђРњР ====================
+// ==================== УПРАВЛЕНИЕ АБОНЕНТАМИ ====================
 
 Subscriber* DataManager::createSubscriber(const SubscriberData& data, bool createUserAccount) {
     if (!validateSubscriberData(data)) {
         return nullptr;
     }
-    
+
     if (!isPhoneUnique(data.phoneNumber)) {
         return nullptr;
     }
-    
+
     if (!isPassportUnique(data.passportNumber)) {
         return nullptr;
     }
-    
+
     int userId = -1;
     if (createUserAccount) {
-        // РЎРѕР·РґР°РµРј СѓС‡РµС‚РЅСѓСЋ Р·Р°РїРёСЃСЊ РґР»СЏ Р°Р±РѕРЅРµРЅС‚Р°
-        string login = data.phoneNumber; // РСЃРїРѕР»СЊР·СѓРµРј РЅРѕРјРµСЂ С‚РµР»РµС„РѕРЅР° РєР°Рє Р»РѕРіРёРЅ
-        string password = data.phoneNumber.substr(0, 6); // РџРµСЂРІС‹Рµ 6 С†РёС„СЂ РєР°Рє РїР°СЂРѕР»СЊ
-        
+        // Создаем учетную запись для абонента
+        string login = data.phoneNumber; // Используем номер телефона как логин
+        string password = data.phoneNumber.substr(0, 6); // Первые 6 цифр как пароль
+
         UserData userData;
         userData.login = login;
         userData.password = password;
         userData.role = UserRole::SUBSCRIBER_USER;
-        
+
         User* user = createUser(userData);
         if (user) {
             userId = user->getId();
         }
     }
-    
+
     Subscriber subscriber(
         generateSubscriberId(),
         data.firstName,
@@ -650,8 +654,8 @@ Subscriber* DataManager::createSubscriber(const SubscriberData& data, bool creat
         data.state,
         userId
     );
-    
-    // РЎРѕР·РґР°РµРј РЅР°С‡Р°Р»СЊРЅС‹Р№ РїР°РєРµС‚ СѓСЃР»СѓРі РЅР° РѕСЃРЅРѕРІРµ С‚Р°СЂРёС„Р°
+
+    // Создаем начальный пакет услуг на основе тарифа
     Tariff* tariff = getTariffById(data.tariffId);
     if (tariff) {
         auto package = make_unique<ServicePackage>(
@@ -662,14 +666,14 @@ Subscriber* DataManager::createSubscriber(const SubscriberData& data, bool creat
         );
         subscriber.setServicePackage(move(package));
     }
-    
+
     subscribers.push_back(move(subscriber));
     Subscriber* newSubscriber = &subscribers.back();
-    
-    // РћР±РЅРѕРІР»СЏРµРј РєСЌС€
+
+    // Обновляем кэш
     subscriberIdCache[newSubscriber->getId()] = newSubscriber;
     subscriberPhoneCache[newSubscriber->getPhoneNumber()] = newSubscriber;
-    
+
     return newSubscriber;
 }
 
@@ -688,7 +692,7 @@ Subscriber* DataManager::getSubscriberByUserId(int userId) const {
         [userId](const Subscriber& subscriber) {
             return subscriber.getUserId() == userId;
         });
-    
+
     return (it != subscribers.end()) ? const_cast<Subscriber*>(&(*it)) : nullptr;
 }
 
@@ -697,7 +701,7 @@ Subscriber* DataManager::getSubscriberByPassport(const string& passport) const {
         [&passport](const Subscriber& subscriber) {
             return subscriber.getPassportNumber() == passport;
         });
-    
+
     return (it != subscribers.end()) ? const_cast<Subscriber*>(&(*it)) : nullptr;
 }
 
@@ -706,33 +710,33 @@ bool DataManager::updateSubscriber(int id, const SubscriberData& data) {
     if (!subscriber) {
         return false;
     }
-    
+
     if (!validateSubscriberData(data)) {
         return false;
     }
-    
-    // РџСЂРѕРІРµСЂСЏРµРј СѓРЅРёРєР°Р»СЊРЅРѕСЃС‚СЊ С‚РµР»РµС„РѕРЅР° (РµСЃР»Рё РёР·РјРµРЅРёР»СЃСЏ)
+
+    // Проверяем уникальность телефона (если изменился)
     if (subscriber->getPhoneNumber() != data.phoneNumber) {
         if (!isPhoneUnique(data.phoneNumber)) {
             return false;
         }
         subscriberPhoneCache.erase(subscriber->getPhoneNumber());
     }
-    
-    // РџСЂРѕРІРµСЂСЏРµРј СѓРЅРёРєР°Р»СЊРЅРѕСЃС‚СЊ РїР°СЃРїРѕСЂС‚Р° (РµСЃР»Рё РёР·РјРµРЅРёР»СЃСЏ)
+
+    // Проверяем уникальность паспорта (если изменился)
     if (subscriber->getPassportNumber() != data.passportNumber) {
         if (!isPassportUnique(data.passportNumber)) {
             return false;
         }
     }
-    
-    // РћР±РЅРѕРІР»СЏРµРј РґР°РЅРЅС‹Рµ
+
+    // Обновляем данные
     subscriber->setTariffId(data.tariffId);
     subscriber->setState(data.state);
-    
-    // РћР±РЅРѕРІР»СЏРµРј РєСЌС€
+
+    // Обновляем кэш
     subscriberPhoneCache[data.phoneNumber] = subscriber;
-    
+
     return true;
 }
 
@@ -740,33 +744,33 @@ bool DataManager::deleteSubscriber(int id) {
     if (!canDeleteSubscriber(id)) {
         return false;
     }
-    
+
     Subscriber* subscriber = getSubscriberById(id);
     if (!subscriber) {
         return false;
     }
-    
-    // РЈРґР°Р»СЏРµРј СЃРІСЏР·Р°РЅРЅРѕРіРѕ РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ
+
+    // Удаляем связанного пользователя
     int userId = subscriber->getUserId();
     if (userId > 0) {
         deleteUser(userId);
     }
-    
-    // РЈРґР°Р»СЏРµРј РёР· РєСЌС€РµР№
+
+    // Удаляем из кэшей
     subscriberIdCache.erase(id);
     subscriberPhoneCache.erase(subscriber->getPhoneNumber());
-    
-    // РЈРґР°Р»СЏРµРј Р°Р±РѕРЅРµРЅС‚Р°
+
+    // Удаляем абонента
     auto it = find_if(subscribers.begin(), subscribers.end(),
         [id](const Subscriber& sub) {
             return sub.getId() == id;
         });
-    
+
     if (it != subscribers.end()) {
         subscribers.erase(it);
         return true;
     }
-    
+
     return false;
 }
 
@@ -775,8 +779,8 @@ bool DataManager::blockSubscriber(int id) {
     if (!subscriber) {
         return false;
     }
-    
-    subscriber->setState(SubscriberState::INACTIVE);
+
+    subscriber->setState(SubscriberState::SUBSCRIBER_INACTIVE);
     return true;
 }
 
@@ -785,8 +789,8 @@ bool DataManager::unblockSubscriber(int id) {
     if (!subscriber) {
         return false;
     }
-    
-    subscriber->setState(SubscriberState::VERIFIED);
+
+    subscriber->setState(SubscriberState::SUBSCRIBER_VERIFIED);
     return true;
 }
 
@@ -795,8 +799,8 @@ bool DataManager::terminateSubscriber(int id) {
     if (!subscriber) {
         return false;
     }
-    
-    subscriber->setState(SubscriberState::TERMINATED);
+
+    subscriber->setState(SubscriberState::SUBSCRIBER_TERMINATED);
     return true;
 }
 
@@ -804,12 +808,12 @@ bool DataManager::addBalance(int subscriberId, double amount) {
     if (amount <= 0) {
         return false;
     }
-    
+
     Subscriber* subscriber = getSubscriberById(subscriberId);
     if (!subscriber) {
         return false;
     }
-    
+
     return subscriber->addBalance(amount);
 }
 
@@ -817,12 +821,12 @@ bool DataManager::deductBalance(int subscriberId, double amount) {
     if (amount <= 0) {
         return false;
     }
-    
+
     Subscriber* subscriber = getSubscriberById(subscriberId);
     if (!subscriber) {
         return false;
     }
-    
+
     return subscriber->deductBalance(amount);
 }
 
@@ -831,15 +835,15 @@ bool DataManager::changeTariff(int subscriberId, int newTariffId) {
     if (!subscriber) {
         return false;
     }
-    
+
     Tariff* tariff = getTariffById(newTariffId);
     if (!tariff) {
         return false;
     }
-    
+
     subscriber->setTariffId(newTariffId);
-    
-    // РћР±РЅРѕРІР»СЏРµРј РїР°РєРµС‚ СѓСЃР»СѓРі
+
+    // Обновляем пакет услуг
     if (subscriber->getServicePackage()) {
         subscriber->getServicePackage()->updatePackage(
             tariff->getMinutesIncluded(),
@@ -847,7 +851,7 @@ bool DataManager::changeTariff(int subscriberId, int newTariffId) {
             tariff->getDataIncluded()
         );
     }
-    
+
     return true;
 }
 
@@ -899,30 +903,30 @@ vector<Subscriber*> DataManager::getAllSubscribers() const {
     return result;
 }
 
-// ==================== РЈРџР РђР’Р›Р•РќРР• РџР›РђРўР•Р–РђРњР ====================
+// ==================== УПРАВЛЕНИЕ ПЛАТЕЖАМИ ====================
 
 Payment* DataManager::createPayment(const PaymentData& data) {
     if (data.amount <= 0) {
         return nullptr;
     }
-    
+
     Subscriber* subscriber = getSubscriberById(data.subscriberId);
     if (!subscriber) {
         return nullptr;
     }
-    
-    // РџРѕРїРѕР»РЅСЏРµРј Р±Р°Р»Р°РЅСЃ Р°Р±РѕРЅРµРЅС‚Р°
+
+    // Пополняем баланс абонента
     if (!subscriber->addBalance(data.amount)) {
         return nullptr;
     }
-    
+
     Payment payment(
         generatePaymentId(),
         data.subscriberId,
         data.amount,
         data.type
     );
-    
+
     payments.push_back(move(payment));
     return &payments.back();
 }
@@ -932,7 +936,7 @@ Payment* DataManager::getPaymentById(int id) const {
         [id](const Payment& payment) {
             return payment.getId() == id;
         });
-    
+
     return (it != payments.end()) ? const_cast<Payment*>(&(*it)) : nullptr;
 }
 
@@ -948,15 +952,15 @@ vector<Payment*> DataManager::getPaymentsBySubscriber(int subscriberId) const {
 
 vector<Payment*> DataManager::getPaymentsByDateRange(const string& startDate, const string& endDate) const {
     vector<Payment*> result;
-    
+
     for (const auto& payment : payments) {
-        string date = payment.getDateTime().substr(0, 10); // Р‘РµСЂРµРј С‚РѕР»СЊРєРѕ РґР°С‚Сѓ
-        
+        string date = payment.getDateTime().substr(0, 10); // Берем только дату
+
         if (date >= startDate && date <= endDate) {
             result.push_back(const_cast<Payment*>(&payment));
         }
     }
-    
+
     return result;
 }
 
@@ -980,31 +984,31 @@ vector<Payment*> DataManager::getAllPayments() const {
 
 double DataManager::getTotalPaymentsBySubscriber(int subscriberId) const {
     double total = 0.0;
-    
+
     for (const auto& payment : payments) {
         if (payment.getSubscriberId() == subscriberId) {
             total += payment.getAmount();
         }
     }
-    
+
     return total;
 }
 
 double DataManager::getTotalPaymentsByDateRange(const string& startDate, const string& endDate) const {
     double total = 0.0;
-    
+
     for (const auto& payment : payments) {
         string date = payment.getDateTime().substr(0, 10);
-        
+
         if (date >= startDate && date <= endDate) {
             total += payment.getAmount();
         }
     }
-    
+
     return total;
 }
 
-// ==================== РЈРџР РђР’Р›Р•РќРР• РџРђРљР•РўРђРњР РЈРЎР›РЈР“ ====================
+// ==================== УПРАВЛЕНИЕ ПАКЕТАМИ УСЛУГ ====================
 
 ServicePackage* DataManager::getServicePackage(int subscriberId) const {
     Subscriber* subscriber = getSubscriberById(subscriberId);
@@ -1016,7 +1020,7 @@ bool DataManager::updateServicePackage(int subscriberId, int minutes, int sms, d
     if (!package) {
         return false;
     }
-    
+
     package->updatePackage(minutes, sms, data);
     return true;
 }
@@ -1041,15 +1045,15 @@ bool DataManager::resetMonthlyPackage(int subscriberId) {
     if (!subscriber) {
         return false;
     }
-    
+
     Tariff* tariff = getTariffById(subscriber->getTariffId());
     if (!tariff) {
         return false;
     }
-    
+
     ServicePackage* package = getServicePackage(subscriberId);
     if (!package) {
-        // РЎРѕР·РґР°РµРј РЅРѕРІС‹Р№ РїР°РєРµС‚
+        // Создаем новый пакет
         auto newPackage = make_unique<ServicePackage>(
             subscriberId,
             tariff->getMinutesIncluded(),
@@ -1057,31 +1061,32 @@ bool DataManager::resetMonthlyPackage(int subscriberId) {
             tariff->getDataIncluded()
         );
         subscriber->setServicePackage(move(newPackage));
-    } else {
-        // РћР±РЅРѕРІР»СЏРµРј СЃСѓС‰РµСЃС‚РІСѓСЋС‰РёР№ РїР°РєРµС‚
+    }
+    else {
+        // Обновляем существующий пакет
         package->updatePackage(
             tariff->getMinutesIncluded(),
             tariff->getSmsIncluded(),
             tariff->getDataIncluded()
         );
     }
-    
+
     return true;
 }
 
 bool DataManager::resetAllMonthlyPackages() {
     bool success = true;
-    
+
     for (auto& subscriber : subscribers) {
         if (!resetMonthlyPackage(subscriber.getId())) {
             success = false;
         }
     }
-    
+
     return success;
 }
 
-// ==================== Р’РђР›РР”РђР¦РРЇ ====================
+// ==================== ВАЛИДАЦИЯ ====================
 
 bool DataManager::validateSubscriberData(const SubscriberData& data) const {
     if (!InputValidator::isValidName(data.firstName)) return false;
@@ -1090,10 +1095,10 @@ bool DataManager::validateSubscriberData(const SubscriberData& data) const {
     if (!InputValidator::isValidPassport(data.passportNumber)) return false;
     if (!InputValidator::isAdult(data.birthDate)) return false;
     if (!InputValidator::isValidAmount(data.initialBalance)) return false;
-    
-    // РџСЂРѕРІРµСЂСЏРµРј СЃСѓС‰РµСЃС‚РІРѕРІР°РЅРёРµ С‚Р°СЂРёС„Р°
+
+    // Проверяем существование тарифа
     if (!getTariffById(data.tariffId)) return false;
-    
+
     return true;
 }
 
@@ -1106,14 +1111,14 @@ bool DataManager::validateTariffData(const TariffData& data) const {
     if (data.overLimitMinuteCost < 0) return false;
     if (data.overLimitSMSCost < 0) return false;
     if (data.overLimitDataCost < 0) return false;
-    
+
     return true;
 }
 
 bool DataManager::validateUserData(const UserData& data) const {
     if (data.login.empty() || data.login.length() > 20) return false;
     if (data.password.length() < 6) return false;
-    
+
     return true;
 }
 
@@ -1133,18 +1138,18 @@ bool DataManager::canDeleteTariff(int tariffId) const {
 bool DataManager::canDeleteSubscriber(int subscriberId) const {
     Subscriber* subscriber = getSubscriberById(subscriberId);
     if (!subscriber) return false;
-    
-    // РќРµР»СЊР·СЏ СѓРґР°Р»РёС‚СЊ Р°Р±РѕРЅРµРЅС‚Р° СЃ РїРѕР»РѕР¶РёС‚РµР»СЊРЅС‹Рј Р±Р°Р»Р°РЅСЃРѕРј
+
+    // Нельзя удалить абонента с положительным балансом
     if (subscriber->getBalance() > 0) return false;
-    
+
     return true;
 }
 
 bool DataManager::canDeleteUser(int userId) const {
     User* user = getUserById(userId);
     if (!user) return false;
-    
-    // РќРµР»СЊР·СЏ СѓРґР°Р»РёС‚СЊ Р°РґРјРёРЅРёСЃС‚СЂР°С‚РѕСЂР°, РµСЃР»Рё РѕРЅ РїРѕСЃР»РµРґРЅРёР№
+
+    // Нельзя удалить администратора, если он последний
     if (user->getRole() == UserRole::ADMINISTRATOR) {
         int adminCount = 0;
         for (const auto& u : users) {
@@ -1154,127 +1159,127 @@ bool DataManager::canDeleteUser(int userId) const {
         }
         if (adminCount <= 1) return false;
     }
-    
+
     return true;
 }
 
-// ==================== РџРћРРЎРљ ====================
+// ==================== ПОИСК ====================
 
 vector<Subscriber*> DataManager::searchSubscribersByName(const string& name) const {
     vector<Subscriber*> result;
     string searchTerm = toLower(name);
-    
+
     for (const auto& subscriber : subscribers) {
         string fullName = toLower(subscriber.getFullName());
         string firstName = toLower(subscriber.getFirstName());
         string lastName = toLower(subscriber.getLastName());
-        
+
         if (fullName.find(searchTerm) != string::npos ||
             firstName.find(searchTerm) != string::npos ||
             lastName.find(searchTerm) != string::npos) {
             result.push_back(const_cast<Subscriber*>(&subscriber));
         }
     }
-    
+
     return result;
 }
 
 vector<Subscriber*> DataManager::searchSubscribersByPhone(const string& phone) const {
     vector<Subscriber*> result;
     string cleanPhone = InputValidator::cleanPhoneNumber(phone);
-    
+
     for (const auto& subscriber : subscribers) {
         string subscriberPhone = InputValidator::cleanPhoneNumber(subscriber.getPhoneNumber());
-        
+
         if (subscriberPhone.find(cleanPhone) != string::npos) {
             result.push_back(const_cast<Subscriber*>(&subscriber));
         }
     }
-    
+
     return result;
 }
 
 vector<Subscriber*> DataManager::searchSubscribersByPassport(const string& passport) const {
     vector<Subscriber*> result;
     string searchTerm = toLower(passport);
-    
+
     for (const auto& subscriber : subscribers) {
         string subscriberPassport = toLower(subscriber.getPassportNumber());
-        
+
         if (subscriberPassport.find(searchTerm) != string::npos) {
             result.push_back(const_cast<Subscriber*>(&subscriber));
         }
     }
-    
+
     return result;
 }
 
-// ==================== РЎРўРђРўРРЎРўРРљРђ Р РћРўР§Р•РўР« ====================
+// ==================== СТАТИСТИКА И ОТЧЕТЫ ====================
 
 DataManager::Statistics DataManager::getStatistics() const {
     Statistics stats;
-    
+
     stats.totalUsers = users.size();
     stats.totalSubscribers = subscribers.size();
     stats.totalTariffs = tariffs.size();
     stats.totalPayments = payments.size();
-    
+
     stats.activeSubscribers = getActiveSubscribers().size();
     stats.blockedSubscribers = getBlockedSubscribers().size();
-    
+
     stats.totalBalance = 0.0;
     stats.totalMonthlyRevenue = 0.0;
-    
+
     for (const auto& subscriber : subscribers) {
         stats.totalBalance += subscriber.getBalance();
     }
-    
+
     for (const auto& tariff : tariffs) {
         int subscriberCount = getSubscribersByTariff(tariff.getId()).size();
         stats.subscribersPerTariff[tariff.getId()] = subscriberCount;
         stats.totalMonthlyRevenue += tariff.getMonthlyFee() * subscriberCount;
     }
-    
+
     for (const auto& payment : payments) {
         stats.paymentsByType[payment.getType()]++;
     }
-    
+
     return stats;
 }
 
 map<string, int> DataManager::getMonthlySubscriptions(int year, int month) const {
     map<string, int> result;
-    
-    // Р¤РѕСЂРјР°С‚РёСЂСѓРµРј РґР°С‚Сѓ РґР»СЏ РїРѕРёСЃРєР°
+
+    // Форматируем дату для поиска
     ostringstream oss;
     oss << year << "-" << setw(2) << setfill('0') << month;
     string monthPrefix = oss.str();
-    
+
     for (const auto& subscriber : subscribers) {
-        // Р—РґРµСЃСЊ РЅСѓР¶РЅРѕ Р°РЅР°Р»РёР·РёСЂРѕРІР°С‚СЊ РґР°С‚Сѓ СЂРµРіРёСЃС‚СЂР°С†РёРё Р°Р±РѕРЅРµРЅС‚Р°
-        // Р’ С‚РµРєСѓС‰РµР№ СЂРµР°Р»РёР·Р°С†РёРё РЅРµС‚ РїРѕР»СЏ РґР°С‚С‹ СЂРµРіРёСЃС‚СЂР°С†РёРё
-        // РњРѕР¶РЅРѕ РёСЃРїРѕР»СЊР·РѕРІР°С‚СЊ РґР°С‚Сѓ СЂРѕР¶РґРµРЅРёСЏ РёР»Рё РґРѕР±Р°РІРёС‚СЊ РЅРѕРІРѕРµ РїРѕР»Рµ
+        // Здесь нужно анализировать дату регистрации абонента
+        // В текущей реализации нет поля даты регистрации
+        // Можно использовать дату рождения или добавить новое поле
     }
-    
+
     return result;
 }
 
 map<int, double> DataManager::getTopBalances(int limit) const {
-    // РЎРѕР·РґР°РµРј РІРµРєС‚РѕСЂ РїР°СЂ (id, Р±Р°Р»Р°РЅСЃ) РґР»СЏ СЃРѕСЂС‚РёСЂРѕРІРєРё
+    // Создаем вектор пар (id, баланс) для сортировки
     vector<pair<int, double>> balances;
     for (const auto& subscriber : subscribers) {
         if (subscriber.getBalance() > 0) {
             balances.emplace_back(subscriber.getId(), subscriber.getBalance());
         }
     }
-    
-    // РЎРѕСЂС‚РёСЂСѓРµРј РїРѕ СѓР±С‹РІР°РЅРёСЋ Р±Р°Р»Р°РЅСЃР°
+
+    // Сортируем по убыванию баланса
     sort(balances.begin(), balances.end(),
         [](const pair<int, double>& a, const pair<int, double>& b) {
             return a.second > b.second;
         });
-    
-    // Р‘РµСЂРµРј РїРµСЂРІС‹Рµ limit СЌР»РµРјРµРЅС‚РѕРІ
+
+    // Берем первые limit элементов
     map<int, double> result;
     int count = 0;
     for (const auto& [id, balance] : balances) {
@@ -1282,51 +1287,51 @@ map<int, double> DataManager::getTopBalances(int limit) const {
         result[id] = balance;
         count++;
     }
-    
+
     return result;
 }
 
 vector<pair<int, double>> DataManager::getDebtors() const {
     vector<pair<int, double>> debtors;
-    
+
     for (const auto& subscriber : subscribers) {
         if (subscriber.getBalance() < 0) {
             debtors.emplace_back(subscriber.getId(), subscriber.getBalance());
         }
     }
-    
-    // РЎРѕСЂС‚РёСЂСѓРµРј РїРѕ РІРѕР·СЂР°СЃС‚Р°РЅРёСЋ РґРѕР»РіР° (СЃР°РјС‹Рµ Р±РѕР»СЊС€РёРµ РґРѕР»РіРё СЃРЅР°С‡Р°Р»Р°)
+
+    // Сортируем по возрастанию долга (самые большие долги сначала)
     sort(debtors.begin(), debtors.end(),
         [](const pair<int, double>& a, const pair<int, double>& b) {
             return a.second < b.second;
         });
-    
+
     return debtors;
 }
 
-// ==================== РЎРРЎРўР•РњРќР«Р• РњР•РўРћР”Р« ====================
+// ==================== СИСТЕМНЫЕ МЕТОДЫ ====================
 
 bool DataManager::exportToCsv(const string& filePath) const {
     ofstream file(filePath);
     if (!file.is_open()) {
         return false;
     }
-    
-    // Р­РєСЃРїРѕСЂС‚РёСЂСѓРµРј Р°Р±РѕРЅРµРЅС‚РѕРІ
-    file << "ID,РРјСЏ,Р¤Р°РјРёР»РёСЏ,РўРµР»РµС„РѕРЅ,РџР°СЃРїРѕСЂС‚,Р”Р°С‚Р° СЂРѕР¶РґРµРЅРёСЏ,ID С‚Р°СЂРёС„Р°,Р‘Р°Р»Р°РЅСЃ,РЎС‚Р°С‚СѓСЃ,ID РїРѕР»СЊР·РѕРІР°С‚РµР»СЏ\n";
+
+    // Экспортируем абонентов
+    file << "ID,Имя,Фамилия,Телефон,Паспорт,Дата рождения,ID тарифа,Баланс,Статус,ID пользователя\n";
     for (const auto& subscriber : subscribers) {
         file << subscriber.getId() << ","
-             << subscriber.getFirstName() << ","
-             << subscriber.getLastName() << ","
-             << subscriber.getPhoneNumber() << ","
-             << subscriber.getPassportNumber() << ","
-             << subscriber.getBirthDate() << ","
-             << subscriber.getTariffId() << ","
-             << subscriber.getBalance() << ","
-             << static_cast<int>(subscriber.getState()) << ","
-             << subscriber.getUserId() << "\n";
+            << subscriber.getFirstName() << ","
+            << subscriber.getLastName() << ","
+            << subscriber.getPhoneNumber() << ","
+            << subscriber.getPassportNumber() << ","
+            << subscriber.getBirthDate() << ","
+            << subscriber.getTariffId() << ","
+            << subscriber.getBalance() << ","
+            << static_cast<int>(subscriber.getState()) << ","
+            << subscriber.getUserId() << "\n";
     }
-    
+
     file.close();
     return true;
 }
@@ -1336,23 +1341,23 @@ bool DataManager::importFromCsv(const string& filePath) {
     if (!file.is_open()) {
         return false;
     }
-    
+
     string line;
-    getline(file, line); // РџСЂРѕРїСѓСЃРєР°РµРј Р·Р°РіРѕР»РѕРІРѕРє
-    
+    getline(file, line); // Пропускаем заголовок
+
     while (getline(file, line)) {
         if (line.empty()) continue;
-        
+
         try {
-            // РџР°СЂСЃРёРј CSV СЃС‚СЂРѕРєСѓ
+            // Парсим CSV строку
             istringstream iss(line);
             string token;
             vector<string> tokens;
-            
+
             while (getline(iss, token, ',')) {
                 tokens.push_back(token);
             }
-            
+
             if (tokens.size() >= 10) {
                 SubscriberData data;
                 data.firstName = tokens[1];
@@ -1363,14 +1368,15 @@ bool DataManager::importFromCsv(const string& filePath) {
                 data.tariffId = stoi(tokens[6]);
                 data.initialBalance = stod(tokens[7]);
                 data.state = static_cast<SubscriberState>(stoi(tokens[8]));
-                
+
                 createSubscriber(data, false);
             }
-        } catch (const exception& e) {
-            cerr << "РћС€РёР±РєР° РёРјРїРѕСЂС‚Р° СЃС‚СЂРѕРєРё: " << e.what() << endl;
+        }
+        catch (const exception& e) {
+            cerr << "Ошибка импорта строки: " << e.what() << endl;
         }
     }
-    
+
     file.close();
     return true;
 }
@@ -1378,15 +1384,16 @@ bool DataManager::importFromCsv(const string& filePath) {
 bool DataManager::backupData(const string& backupPath) const {
     try {
         fs::create_directories(backupPath);
-        
+
         fs::copy_file(usersFilePath, backupPath + "/users.txt", fs::copy_options::overwrite_existing);
         fs::copy_file(tariffsFilePath, backupPath + "/tariffs.txt", fs::copy_options::overwrite_existing);
         fs::copy_file(subscribersFilePath, backupPath + "/subscribers.txt", fs::copy_options::overwrite_existing);
         fs::copy_file(paymentsFilePath, backupPath + "/payments.txt", fs::copy_options::overwrite_existing);
-        
+
         return true;
-    } catch (const exception& e) {
-        cerr << "РћС€РёР±РєР° СЂРµР·РµСЂРІРЅРѕРіРѕ РєРѕРїРёСЂРѕРІР°РЅРёСЏ: " << e.what() << endl;
+    }
+    catch (const exception& e) {
+        cerr << "Ошибка резервного копирования: " << e.what() << endl;
         return false;
     }
 }
@@ -1396,22 +1403,23 @@ bool DataManager::restoreData(const string& backupPath) {
         if (!fs::exists(backupPath)) {
             return false;
         }
-        
-        // РћС‡РёС‰Р°РµРј С‚РµРєСѓС‰РёРµ РґР°РЅРЅС‹Рµ
+
+        // Очищаем текущие данные
         clearAllData();
-        
-        // РљРѕРїРёСЂСѓРµРј С„Р°Р№Р»С‹ РёР· СЂРµР·РµСЂРІРЅРѕР№ РєРѕРїРёРё
+
+        // Копируем файлы из резервной копии
         fs::copy_file(backupPath + "/users.txt", usersFilePath, fs::copy_options::overwrite_existing);
         fs::copy_file(backupPath + "/tariffs.txt", tariffsFilePath, fs::copy_options::overwrite_existing);
         fs::copy_file(backupPath + "/subscribers.txt", subscribersFilePath, fs::copy_options::overwrite_existing);
         fs::copy_file(backupPath + "/payments.txt", paymentsFilePath, fs::copy_options::overwrite_existing);
-        
-        // РџРµСЂРµР·Р°РіСЂСѓР¶Р°РµРј РґР°РЅРЅС‹Рµ
+
+        // Перезагружаем данные
         initialize();
-        
+
         return true;
-    } catch (const exception& e) {
-        cerr << "РћС€РёР±РєР° РІРѕСЃСЃС‚Р°РЅРѕРІР»РµРЅРёСЏ РґР°РЅРЅС‹С…: " << e.what() << endl;
+    }
+    catch (const exception& e) {
+        cerr << "Ошибка восстановления данных: " << e.what() << endl;
         return false;
     }
 }
@@ -1421,12 +1429,12 @@ void DataManager::clearAllData() {
     tariffs.clear();
     subscribers.clear();
     payments.clear();
-    
+
     userIdCache.clear();
     subscriberIdCache.clear();
     userLoginCache.clear();
     subscriberPhoneCache.clear();
-    
+
     nextUserId = 1;
     nextTariffId = 1;
     nextSubscriberId = 1;
@@ -1437,12 +1445,12 @@ bool DataManager::isInitialized() const {
     return !users.empty() || !tariffs.empty() || !subscribers.empty();
 }
 
-// ==================== РўР•РЎРўРћР’Р«Р• Р”РђРќРќР«Р• ====================
+// ==================== ТЕСТОВЫЕ ДАННЫЕ ====================
 
 void DataManager::populateTestData() {
-    // РЎРѕР·РґР°РµРј С‚РµСЃС‚РѕРІС‹Рµ С‚Р°СЂРёС„С‹
+    // Создаем тестовые тарифы
     TariffData basicTariff = {
-        "Р‘Р°Р·РѕРІС‹Р№",
+        "Базовый",
         300.0,
         100,
         50,
@@ -1452,9 +1460,9 @@ void DataManager::populateTestData() {
         10.0,
         TariffState::AVAILABLE
     };
-    
+
     TariffData premiumTariff = {
-        "РџСЂРµРјРёСѓРј",
+        "Премиум",
         700.0,
         500,
         200,
@@ -1464,9 +1472,9 @@ void DataManager::populateTestData() {
         5.0,
         TariffState::AVAILABLE
     };
-    
+
     TariffData economyTariff = {
-        "Р­РєРѕРЅРѕРј",
+        "Эконом",
         150.0,
         30,
         10,
@@ -1476,76 +1484,77 @@ void DataManager::populateTestData() {
         15.0,
         TariffState::AVAILABLE
     };
-    
+
     createTariff(basicTariff);
     createTariff(premiumTariff);
     createTariff(economyTariff);
-    
-    // РЎРѕР·РґР°РµРј С‚РµСЃС‚РѕРІС‹С… РїРѕР»СЊР·РѕРІР°С‚РµР»РµР№
+
+    // Создаем тестовых пользователей
     UserData admin = {
         "admin",
         "admin123",
         UserRole::ADMINISTRATOR
     };
-    
+
     UserData operator1 = {
         "operator",
         "operator123",
         UserRole::OPERATOR
     };
-    
+
     createUser(admin);
     createUser(operator1);
-    
-    // РЎРѕР·РґР°РµРј С‚РµСЃС‚РѕРІС‹С… Р°Р±РѕРЅРµРЅС‚РѕРІ
+
+    // Создаем тестовых абонентов
     SubscriberData sub1 = {
-        "РРІР°РЅ",
-        "РРІР°РЅРѕРІ",
+        "Иван",
+        "Иванов",
         "123456789",
-        "РњР 1234567",
+        "МР1234567",
         "1990-05-15",
-        1, // Р‘Р°Р·РѕРІС‹Р№ С‚Р°СЂРёС„
+        1, // Базовый тариф
         500.0,
-        SubscriberState::VERIFIED
+        SubscriberState::SUBSCRIBER_VERIFIED
     };
-    
+
     SubscriberData sub2 = {
-        "РђРЅРЅР°",
-        "РџРµС‚СЂРѕРІР°",
+        "Анна",
+        "Петрова",
         "987654321",
         "AB9876543",
         "1985-10-20",
-        2, // РџСЂРµРјРёСѓРј С‚Р°СЂРёС„
+        2, // Премиум тариф
         1000.0,
-        SubscriberState::VERIFIED
+        SubscriberState::SUBSCRIBER_VERIFIED
     };
-    
+
     SubscriberData sub3 = {
-        "РЎРµСЂРіРµР№",
-        "РЎРёРґРѕСЂРѕРІ",
+        "Сергей",
+        "Сидоров",
         "555444333",
-        "РЎР1122334",
+        "СИ1122334",
         "1995-03-10",
-        3, // Р­РєРѕРЅРѕРј С‚Р°СЂРёС„
+        3, // Эконом тариф
         200.0,
-        SubscriberState::REGISTERED
+        SubscriberState::SUBSCRIBER_REGISTERED
     };
-    
+
     createSubscriber(sub1);
     createSubscriber(sub2);
     createSubscriber(sub3);
-    
-    // РЎРѕР·РґР°РµРј С‚РµСЃС‚РѕРІС‹Рµ РїР»Р°С‚РµР¶Рё
-    PaymentData payment1 = {1, 300.0, PaymentType::BANK_CARD};
-    PaymentData payment2 = {2, 700.0, PaymentType::E_WALLET};
-    PaymentData payment3 = {1, 150.0, PaymentType::CASH};
-    
+
+    // Создаем тестовые платежи
+    PaymentData payment1 = { 1, 300.0, PaymentType::BANK_CARD };
+    PaymentData payment2 = { 2, 700.0, PaymentType::E_WALLET };
+    PaymentData payment3 = { 1, 150.0, PaymentType::CASH };
+
     createPayment(payment1);
     createPayment(payment2);
     createPayment(payment3);
 }
 
-// ==================== Р’РЎРџРћРњРћР“РђРўР•Р›Р¬РќР«Р• Р¤РЈРќРљР¦РР ====================
+
+// ==================== ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ====================
 
 string DataManager::toLower(const string& str) const {
     string result = str;

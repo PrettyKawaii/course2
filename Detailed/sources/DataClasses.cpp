@@ -1,22 +1,34 @@
-﻿#include "../headers/DataClasses.h"
+﻿// ==================== РЕАЛИЗАЦИЯ КЛАССОВ ДАННЫХ ====================
+// Файл: DataClasses.cpp
+// Проект: Система учета абонентов сотовой связи
+// ===================================================================
+
+#include "../headers/DataClasses.h"
 #include <iostream>
 #include <sstream>
 #include <iomanip>
 #include <stdexcept>
+#include <vector>
+#include <string>
+
+#ifdef _WIN32
+#define _CRT_SECURE_NO_WARNINGS
+#endif
 
 using namespace std;
 
 // ==================== РЕАЛИЗАЦИЯ КЛАССА TARIFF ====================
 
-Tariff::Tariff(int id, string name, double monthlyFee, 
-               int minutesIncluded, int smsIncluded, double dataIncluded,
-               double overLimitMinuteCost, double overLimitSMSCost, 
-               double overLimitDataCost, TariffState state)
-    : id(id), name(move(name)), monthlyFee(monthlyFee), 
-      minutesIncluded(minutesIncluded), smsIncluded(smsIncluded), 
-      dataIncluded(dataIncluded), overLimitMinuteCost(overLimitMinuteCost),
-      overLimitSMSCost(overLimitSMSCost), 
-      overLimitDataCost(overLimitDataCost), state(state) {}
+Tariff::Tariff(int id, string name, double monthlyFee,
+    int minutesIncluded, int smsIncluded, double dataIncluded,
+    double overLimitMinuteCost, double overLimitSMSCost,
+    double overLimitDataCost, TariffState state)
+    : id(id), name(move(name)), monthlyFee(monthlyFee),
+    minutesIncluded(minutesIncluded), smsIncluded(smsIncluded),
+    dataIncluded(dataIncluded), overLimitMinuteCost(overLimitMinuteCost),
+    overLimitSMSCost(overLimitSMSCost),
+    overLimitDataCost(overLimitDataCost), state(state) {
+}
 
 int Tariff::getId() const { return id; }
 string Tariff::getName() const { return name; }
@@ -33,8 +45,8 @@ void Tariff::setState(TariffState newState) {
     state = newState;
 }
 
-void Tariff::updatePricing(double newMonthlyFee, double newMinuteCost, 
-                           double newSmsCost, double newDataCost) {
+void Tariff::updatePricing(double newMonthlyFee, double newMinuteCost,
+    double newSmsCost, double newDataCost) {
     monthlyFee = newMonthlyFee;
     overLimitMinuteCost = newMinuteCost;
     overLimitSMSCost = newSmsCost;
@@ -54,10 +66,10 @@ void Tariff::display() const {
     cout << "  - SMS: " << overLimitSMSCost << " руб." << endl;
     cout << "  - Интернет: " << overLimitDataCost << " руб./МБ" << endl;
     cout << "Статус: ";
-    switch(state) {
-        case TariffState::AVAILABLE: cout << "Доступен"; break;
-        case TariffState::DISCONTINUED: cout << "Снят с продажи"; break;
-        case TariffState::PROMOTIONAL: cout << "Акционный"; break;
+    switch (state) {
+    case TariffState::AVAILABLE: cout << "Доступен"; break;
+    case TariffState::DISCONTINUED: cout << "Снят с продажи"; break;
+    case TariffState::PROMOTIONAL: cout << "Акционный"; break;
     }
     cout << endl;
 }
@@ -75,15 +87,15 @@ Tariff Tariff::fromFileString(const string& str) {
     istringstream iss(str);
     string token;
     vector<string> tokens;
-    
-    while(getline(iss, token, '|')) {
+
+    while (getline(iss, token, '|')) {
         tokens.push_back(token);
     }
-    
-    if(tokens.size() != 10) {
+
+    if (tokens.size() != 10) {
         throw invalid_argument("Неверный формат строки для Tariff");
     }
-    
+
     return Tariff(
         stoi(tokens[0]),               // id
         tokens[1],                     // name
@@ -101,8 +113,9 @@ Tariff Tariff::fromFileString(const string& str) {
 // ==================== РЕАЛИЗАЦИЯ КЛАССА SERVICE PACKAGE ====================
 
 ServicePackage::ServicePackage(int subscriberId, int minutes, int sms, double data)
-    : subscriberId(subscriberId), remainingMinutes(minutes), 
-      remainingSMS(sms), remainingData(data), lastUpdate(getCurrentDateTime()) {}
+    : subscriberId(subscriberId), remainingMinutes(minutes),
+    remainingSMS(sms), remainingData(data), lastUpdate(getCurrentDateTime()) {
+}
 
 int ServicePackage::getSubscriberId() const { return subscriberId; }
 int ServicePackage::getRemainingMinutes() const { return remainingMinutes; }
@@ -111,7 +124,7 @@ double ServicePackage::getRemainingData() const { return remainingData; }
 string ServicePackage::getLastUpdate() const { return lastUpdate; }
 
 bool ServicePackage::useMinutes(int minutes) {
-    if(remainingMinutes >= minutes) {
+    if (remainingMinutes >= minutes) {
         remainingMinutes -= minutes;
         lastUpdate = getCurrentDateTime();
         return true;
@@ -120,7 +133,7 @@ bool ServicePackage::useMinutes(int minutes) {
 }
 
 bool ServicePackage::useSMS(int sms) {
-    if(remainingSMS >= sms) {
+    if (remainingSMS >= sms) {
         remainingSMS -= sms;
         lastUpdate = getCurrentDateTime();
         return true;
@@ -129,7 +142,7 @@ bool ServicePackage::useSMS(int sms) {
 }
 
 bool ServicePackage::useData(double data) {
-    if(remainingData >= data) {
+    if (remainingData >= data) {
         remainingData -= data;
         lastUpdate = getCurrentDateTime();
         return true;
@@ -158,7 +171,7 @@ bool ServicePackage::hasDataAvailable() const {
 
 string ServicePackage::toFileString() const {
     ostringstream oss;
-    oss << subscriberId << "|" << remainingMinutes << "|" 
+    oss << subscriberId << "|" << remainingMinutes << "|"
         << remainingSMS << "|" << remainingData << "|" << lastUpdate;
     return oss.str();
 }
@@ -167,40 +180,36 @@ ServicePackage ServicePackage::fromFileString(const string& str) {
     istringstream iss(str);
     string token;
     vector<string> tokens;
-    
-    while(getline(iss, token, '|')) {
+
+    while (getline(iss, token, '|')) {
         tokens.push_back(token);
     }
-    
-    if(tokens.size() != 5) {
+
+    if (tokens.size() != 5) {
         throw invalid_argument("Неверный формат строки для ServicePackage");
     }
-    
+
     ServicePackage package(
         stoi(tokens[0]),     // subscriberId
         stoi(tokens[1]),     // remainingMinutes
         stoi(tokens[2]),     // remainingSMS
         stod(tokens[3])      // remainingData
     );
-    
-    // Восстанавливаем дату последнего обновления
-    // Примечание: lastUpdate устанавливается в конструкторе,
-    // но мы можем восстановить сохраненное значение
-    // Для этого нужно добавить сеттер или сделать поле mutable
-    
+
     return package;
 }
 
 // ==================== РЕАЛИЗАЦИЯ КЛАССА SUBSCRIBER ====================
 
-Subscriber::Subscriber(int id, string firstName, string lastName, 
-                       string phoneNumber, string passportNumber,
-                       string birthDate, int tariffId, double initialBalance,
-                       SubscriberState state, int userId)
+Subscriber::Subscriber(int id, string firstName, string lastName,
+    string phoneNumber, string passportNumber,
+    string birthDate, int tariffId, double initialBalance,
+    SubscriberState state, int userId)
     : id(id), firstName(move(firstName)), lastName(move(lastName)),
-      phoneNumber(move(phoneNumber)), passportNumber(move(passportNumber)),
-      birthDate(move(birthDate)), tariffId(tariffId), balance(initialBalance),
-      state(state), userId(userId), servicePackage(nullptr) {}
+    phoneNumber(move(phoneNumber)), passportNumber(move(passportNumber)),
+    birthDate(move(birthDate)), tariffId(tariffId), balance(initialBalance),
+    state(state), userId(userId), servicePackage(nullptr) {
+}
 
 int Subscriber::getId() const { return id; }
 string Subscriber::getFullName() const { return firstName + " " + lastName; }
@@ -228,7 +237,7 @@ void Subscriber::setServicePackage(unique_ptr<ServicePackage> package) {
 }
 
 bool Subscriber::addBalance(double amount) {
-    if(amount > 0) {
+    if (amount > 0) {
         balance += amount;
         return true;
     }
@@ -236,22 +245,22 @@ bool Subscriber::addBalance(double amount) {
 }
 
 bool Subscriber::deductBalance(double amount) {
-    if(amount > 0 && amount <= balance) {
+    if (amount > 0 && amount <= balance) {
         balance -= amount;
         return true;
     }
     return false;
 }
 
-bool Subscriber::isActive() const {
-    return state == SubscriberState::REGISTERED || 
-           state == SubscriberState::VERIFIED;
+/*bool Subscriber::isActive() const {
+    return state == SubscriberState::REGISTERED ||
+        state == SubscriberState::VERIFIED;
 }
 
 bool Subscriber::isBlocked() const {
-    return state == SubscriberState::INACTIVE || 
-           state == SubscriberState::TERMINATED;
-}
+    return state == SubscriberState::INACTIVE ||
+        state == SubscriberState::TERMINATED;
+}*/
 
 void Subscriber::display() const {
     cout << "\n=== ИНФОРМАЦИЯ ОБ АБОНЕНТЕ ===" << endl;
@@ -263,16 +272,16 @@ void Subscriber::display() const {
     cout << "ID тарифа: " << tariffId << endl;
     cout << "Баланс: " << balance << " руб." << endl;
     cout << "Статус: ";
-    switch(state) {
-        case SubscriberState::REGISTERED: cout << "Зарегистрирован"; break;
-        case SubscriberState::VERIFIED: cout << "Верифицирован"; break;
-        case SubscriberState::INACTIVE: cout << "Неактивен"; break;
-        case SubscriberState::TERMINATED: cout << "Расторгнут"; break;
+    switch (state) {
+    case SubscriberState::SUBSCRIBER_REGISTERED: cout << "Зарегистрирован"; break;
+    case SubscriberState::SUBSCRIBER_VERIFIED: cout << "Верифицирован"; break;
+    case SubscriberState::SUBSCRIBER_INACTIVE: cout << "Неактивен"; break;
+    case SubscriberState::SUBSCRIBER_TERMINATED: cout << "Расторгнут"; break;
     }
     cout << endl;
     cout << "ID пользователя системы: " << userId << endl;
-    
-    if(servicePackage) {
+
+    if (servicePackage) {
         cout << "\nПакет услуг:" << endl;
         cout << "Остаток минут: " << servicePackage->getRemainingMinutes() << endl;
         cout << "Остаток SMS: " << servicePackage->getRemainingSMS() << endl;
@@ -282,16 +291,27 @@ void Subscriber::display() const {
 }
 
 void Subscriber::displayBrief() const {
-    cout << id << ". " << getFullName() << " (" << phoneNumber << ") - " 
-         << balance << " руб. - ";
-    switch(state) {
-        case SubscriberState::REGISTERED: cout << "Активен"; break;
-        case SubscriberState::VERIFIED: cout << "Вериф."; break;
-        case SubscriberState::INACTIVE: cout << "Неактивен"; break;
-        case SubscriberState::TERMINATED: cout << "Расторгнут"; break;
+    cout << id << ". " << getFullName() << " (" << phoneNumber << ") - "
+        << balance << " руб. - ";
+    switch (state) {
+    case SubscriberState::SUBSCRIBER_REGISTERED: cout << "Активен"; break;
+    case SubscriberState::SUBSCRIBER_VERIFIED: cout << "Вериф."; break;
+    case SubscriberState::SUBSCRIBER_INACTIVE: cout << "Неактивен"; break;
+    case SubscriberState::SUBSCRIBER_TERMINATED: cout << "Расторгнут"; break;
     }
     cout << endl;
 }
+
+bool Subscriber::isActive() const {
+    return state == SubscriberState::SUBSCRIBER_REGISTERED ||
+        state == SubscriberState::SUBSCRIBER_VERIFIED;
+}
+
+bool Subscriber::isBlocked() const {
+    return state == SubscriberState::SUBSCRIBER_INACTIVE ||
+        state == SubscriberState::SUBSCRIBER_TERMINATED;
+}
+
 
 string Subscriber::toFileString() const {
     ostringstream oss;
@@ -299,14 +319,15 @@ string Subscriber::toFileString() const {
         << phoneNumber << "|" << passportNumber << "|" << birthDate << "|"
         << tariffId << "|" << balance << "|" << static_cast<int>(state) << "|"
         << userId;
-    
+
     // Сериализуем пакет услуг, если он есть
-    if(servicePackage) {
+    if (servicePackage) {
         oss << "|" << servicePackage->toFileString();
-    } else {
+    }
+    else {
         oss << "|NO_PACKAGE";
     }
-    
+
     return oss.str();
 }
 
@@ -314,15 +335,15 @@ Subscriber Subscriber::fromFileString(const string& str) {
     istringstream iss(str);
     string token;
     vector<string> tokens;
-    
-    while(getline(iss, token, '|')) {
+
+    while (getline(iss, token, '|')) {
         tokens.push_back(token);
     }
-    
-    if(tokens.size() < 10) {
+
+    if (tokens.size() < 10) {
         throw invalid_argument("Неверный формат строки для Subscriber");
     }
-    
+
     Subscriber subscriber(
         stoi(tokens[0]),                    // id
         tokens[1],                          // firstName
@@ -335,15 +356,15 @@ Subscriber Subscriber::fromFileString(const string& str) {
         static_cast<SubscriberState>(stoi(tokens[8])), // state
         stoi(tokens[9])                     // userId
     );
-    
+
     // Восстанавливаем пакет услуг, если он был
-    if(tokens.size() > 10 && tokens[10] != "NO_PACKAGE") {
+    if (tokens.size() > 10 && tokens[10] != "NO_PACKAGE") {
         auto package = make_unique<ServicePackage>(
             ServicePackage::fromFileString(tokens[10])
         );
         subscriber.setServicePackage(move(package));
     }
-    
+
     return subscriber;
 }
 
@@ -382,10 +403,11 @@ Subscriber& Subscriber::operator=(Subscriber&& other) noexcept {
 
 // ==================== РЕАЛИЗАЦИЯ КЛАССА PAYMENT ====================
 
-Payment::Payment(int id, int subscriberId, double amount, 
-                 PaymentType type, string dateTime)
+Payment::Payment(int id, int subscriberId, double amount,
+    PaymentType type, string dateTime)
     : id(id), subscriberId(subscriberId), amount(amount), type(type),
-      dateTime(dateTime.empty() ? getCurrentDateTime() : move(dateTime)) {}
+    dateTime(dateTime.empty() ? getCurrentDateTime() : move(dateTime)) {
+}
 
 int Payment::getId() const { return id; }
 int Payment::getSubscriberId() const { return subscriberId; }
@@ -400,11 +422,11 @@ void Payment::display() const {
     cout << "Сумма: " << amount << " руб." << endl;
     cout << "Дата/время: " << dateTime << endl;
     cout << "Тип оплаты: ";
-    switch(type) {
-        case PaymentType::CASH: cout << "Наличные"; break;
-        case PaymentType::BANK_CARD: cout << "Банковская карта"; break;
-        case PaymentType::E_WALLET: cout << "Электронный кошелек"; break;
-        case PaymentType::DIRECT_DEBIT: cout << "Прямое дебетование"; break;
+    switch (type) {
+    case PaymentType::CASH: cout << "Наличные"; break;
+    case PaymentType::BANK_CARD: cout << "Банковская карта"; break;
+    case PaymentType::E_WALLET: cout << "Электронный кошелек"; break;
+    case PaymentType::DIRECT_DEBIT: cout << "Прямое дебетование"; break;
     }
     cout << endl;
 }
@@ -420,15 +442,15 @@ Payment Payment::fromFileString(const string& str) {
     istringstream iss(str);
     string token;
     vector<string> tokens;
-    
-    while(getline(iss, token, '|')) {
+
+    while (getline(iss, token, '|')) {
         tokens.push_back(token);
     }
-    
-    if(tokens.size() != 5) {
+
+    if (tokens.size() != 5) {
         throw invalid_argument("Неверный формат строки для Payment");
     }
-    
+
     return Payment(
         stoi(tokens[0]),                    // id
         stoi(tokens[1]),                    // subscriberId

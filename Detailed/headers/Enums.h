@@ -21,10 +21,10 @@ enum class TariffState {
 };
 
 enum class SubscriberState {
-    REGISTERED,
-    VERIFIED,
-    INACTIVE,
-    TERMINATED
+    SUBSCRIBER_REGISTERED,
+    SUBSCRIBER_VERIFIED,
+    SUBSCRIBER_INACTIVE,
+    SUBSCRIBER_TERMINATED
 };
 
 enum class PaymentType {

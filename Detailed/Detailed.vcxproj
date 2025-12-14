@@ -127,6 +127,8 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="sources\BillingManager.cpp" />
+    <ClCompile Include="sources\ConsoleUI.cpp" />
     <ClCompile Include="sources\DataClasses.cpp" />
     <ClCompile Include="sources\DataManager.cpp" />
     <ClCompile Include="sources\main.cpp" />
@@ -135,6 +137,8 @@
     <ClCompile Include="sources\Utils.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="headers\BillingManager.h" />
+    <ClInclude Include="headers\ConsoleUI.h" />
     <ClInclude Include="headers\DataClasses.h" />
     <ClInclude Include="headers\DataManager.h" />
     <ClInclude Include="headers\Enums.h" />

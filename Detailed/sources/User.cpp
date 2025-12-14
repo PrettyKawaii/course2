@@ -2,13 +2,13 @@
 // Файл: User.cpp
 // Проект: Система учета абонентов сотовой связи
 // Назначение: Реализация методов иерархии пользователей
-// Зависимости: User.h, Enums.h, iostream
 // ==========================================================================
 
 #include "../headers/User.h"
 #include <iostream>
 #include <sstream>
 #include <vector>
+#include <string>
 
 // --- РЕАЛИЗАЦИЯ USER ---
 User::User(int id, std::string login, std::string passHash, UserRole role)
@@ -88,7 +88,6 @@ std::string SubscriberUser::toFileString() const {
 }
 
 // --- РЕАЛИЗАЦИЯ СТАТИЧЕСКОГО МЕТОДА ---
-// (размещаем здесь, так как требуется полное определение классов)
 User* User::fromFileString(const std::string& str) {
     std::istringstream iss(str);
     std::string token;

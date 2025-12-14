@@ -1,6 +1,10 @@
+// ==================== РЕАЛИЗАЦИЯ ВАЛИДАТОРА ВВОДА ====================
+// Файл: InputValidator.cpp
+// Проект: Система учета абонентов сотовой связи
+// =====================================================================
+
 #define _CRT_SECURE_NO_WARNINGS
 #include "../headers/InputValidator.h"
-
 #include <iostream>
 #include <algorithm>
 #include <cctype>

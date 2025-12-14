@@ -3,6 +3,5 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Project Path="DeepSeek/DeepSeek.vcxproj" Id="6520e9ed-9f9d-4e79-87c3-990610f9e966" />
   <Project Path="Detailed/Detailed.vcxproj" Id="fedac9a5-b947-4c39-94ac-dcfbc5b0a89a" />
 </Solution>

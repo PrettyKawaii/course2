@@ -5,6 +5,14 @@
 // ===========================================================
 
 #include "../headers/Utils.h"
+#include <ctime>
+#include <sstream>
+#include <iomanip>
+#include <string>
+
+#ifdef _WIN32
+#define _CRT_SECURE_NO_WARNINGS
+#endif
 
 std::string getCurrentDateTime() {
     std::time_t now = std::time(0);
